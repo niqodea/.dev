@@ -45,11 +45,13 @@
 
 - Make vi's word motions treat CJK text, emoji and accented Latin letters as vim does, by its character classes and 'iskeyword', since today `w`, `b` and `e` can stop in the wrong place in text like "café" (`src/vi.rs`, Known differences from vim)
 
-- Add a debug log that the user turns on, like `CLAUDIO_LOG=<file>`, of what claudio reads from Claude Code and from the terminal and of the session's phases, so a session that hangs or misbehaves shows where it went wrong, without adding a log to the code and taking it out again
-
 - Decide how to show tabs. claudio shows a tab as one space, so the cut at 88 columns counts right, but indentation made of tabs, as in Go code or a Makefile, shows flattened. A terminal moves a tab to its next tab stop, every 8 columns by default, so the tab's width depends on its column. less (`-x`), bat (`--tabs`) and vim (`tabstop`) replace a tab with spaces up to the next tab stop. Emoji sequences, like flags, also take different widths in different terminals
 
-- Find an elegant way to show Claude's hint for the next message to send, and to take it as the message: Claude Code sends a `prompt_suggestion` after each turn once claudio's `initialize` asks for `promptSuggestions`, as `SDKPromptSuggestionMessage` in the SDK's `sdk.d.ts` types it, at most one a turn and after its `result`, and none on the first turn, in plan mode, or near the plan's usage limit
+- Copy Claude Code behavior when the terminal closes (first check it with a running background task).
+
+- Check terminal support for more than just tmux and advertise it in readme.
+
+- Use tagline "Claude Code that prints to your normal scrollback. No full-screen TUI. :scroll:"
 
 ### Later
 
