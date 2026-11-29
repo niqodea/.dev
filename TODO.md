@@ -55,8 +55,6 @@
 
 - Make the vi motions treat a letter and the accents written after it, like `e` and U+0301, as one character, as vim does with its composing characters. Such text comes mostly from pastes, like file names from macOS, and today `l` or `e` can stop on the accent alone (`src/vi.rs`, Known differences from vim)
 
-- Make `$` in visual mode select the line break as vim does, so `v$d` joins the line with the next one, where today it stops at the last character (`src/vi.rs`, Known differences from vim)
-
 - Split the biggest files, `src/input_line.rs`, `src/protocol.rs` and `src/vi.rs`, of 2,300 to 2,500 lines each, into modules by concern, since a change in any of them means reading much of the file first
 
 - Ask Anthropic to add to the answer to `get_usage` when Claude Code fetched its numbers, which its `/usage` already shows, so claudio can stop reading the copy of the usage in Claude Code's config file
