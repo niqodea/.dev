@@ -55,6 +55,8 @@
 
 - Ring the terminal's bell, ASCII 7, when Claude's turn ends and when a request starts waiting, if someone asks for it. The bell takes nothing from the user: tmux marks the window in its status bar with `monitor-bell`, and `bell-action` decides whether the window in view rings too, so claudio rings always and leaves the rest to the terminal. The turn ends where `Output::note_state` goes back to `Status::Idle`, and a request arrives as `Event::Ask` in `read_claude`; a flag in `Output` that the input loop takes and writes, next to `take_text`, rings once for requests that arrive together
 
+- Show Ctrl+Y on the label row while Claude asks something, like `asking to run Bash · Ctrl+Y opens`, in the format of claudio's other key hints, so the key shows right when it is needed. Then drop the Ctrl+Y paragraph from claudio's README, whose "Get started" holds it only because the label row does not show the key yet
+
 - Consider drawing the question view below the conversation, growing the bottom of the terminal, instead of on the alternate screen, so the conversation that led to the questions stays in view
 
 - Add btw command if possible
