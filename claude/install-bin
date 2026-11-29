@@ -51,4 +51,4 @@ done
 claudio_path="$root/submodules/claudio"
 cargo build --manifest-path="$claudio_path/Cargo.toml" --release
 ,copy-in-home "$backup_path" "$claudio_path/target/release/claudio" .local/bin/claudio
-"$claudio_path/target/release/claudio" install-claude-code
+"$claudio_path/target/release/claudio" claude install
