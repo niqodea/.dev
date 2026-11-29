@@ -57,6 +57,8 @@
 
 - Show Ctrl+Y on the label row while Claude asks something, like `asking to run Bash · Ctrl+Y opens`, in the format of claudio's other key hints, so the key shows right when it is needed. Then drop the Ctrl+Y paragraph from claudio's README, whose "Get started" holds it only because the label row does not show the key yet
 
+- Commit a generator of the README's picture of a session, so it follows claudio's look as it changes. Today the SVG is written from rows typed by hand, by a script outside the repo (`~/.cache/claudio-svg/gen.py`), with the styles copied from a capture of claudio in tmux. The generator would run claudio against `fake-claude` in tmux, with an answer of the fake's for the README's example, capture the pane with its colors (`tmux capture-pane -p -e -N`), and write each run of text pinned to its column, as the script does. A test could then fail when the committed SVG differs from what the generator writes
+
 - Consider drawing the question view below the conversation, growing the bottom of the terminal, instead of on the alternate screen, so the conversation that led to the questions stays in view
 
 - Add btw command if possible
