@@ -43,8 +43,6 @@
 
 - Decide how users install claudio: today `cargo install --path .` with `publish = false`, which needs a clone of the repo and Rust. Most Claude Code users have no Rust, so offer prebuilt binaries on GitHub releases, like cargo-dist builds with a one-line install script, and also publish to crates.io: check the name `claudio` is free there, and keep the test programs `fake-claude` and `pty-relay` from installing with it
 
-- Make vi's word motions treat CJK text, emoji and accented Latin letters as vim does, by its character classes and 'iskeyword', since today `w`, `b` and `e` can stop in the wrong place in text like "café" (`src/vi.rs`, Known differences from vim)
-
 - Decide how to show tabs. claudio shows a tab as one space, so the cut at 88 columns counts right, but indentation made of tabs, as in Go code or a Makefile, shows flattened. A terminal moves a tab to its next tab stop, every 8 columns by default, so the tab's width depends on its column. less (`-x`), bat (`--tabs`) and vim (`tabstop`) replace a tab with spaces up to the next tab stop. Emoji sequences, like flags, also take different widths in different terminals
 
 - Copy Claude Code behavior when the terminal closes (first check it with a running background task).
@@ -54,6 +52,8 @@
 - Use tagline "Claude Code that prints to your normal scrollback. No full-screen TUI. :scroll:"
 
 ### Later
+
+- Make the vi motions treat a letter and the accents written after it, like `e` and U+0301, as one character, as vim does with its composing characters. Such text comes mostly from pastes, like file names from macOS, and today `l` or `e` can stop on the accent alone (`src/vi.rs`, Known differences from vim)
 
 - Make `$` in visual mode select the line break as vim does, so `v$d` joins the line with the next one, where today it stops at the last character (`src/vi.rs`, Known differences from vim)
 
