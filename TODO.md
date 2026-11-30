@@ -37,13 +37,17 @@
 
 - Keep the note on server-side flags in claudio's `src/contract.rs`, on `Setup::Hermetic`, in view: the hermetic checks run on Claude Code's default flags, so a user's session, which gets the flags Anthropic serves, can differ with no new version of Claude Code
 
-- Decide how users install claudio: today `cargo install --path .` with `publish = false`, which needs a clone of the repo and Rust. Most Claude Code users have no Rust, so offer prebuilt binaries on GitHub releases, like cargo-dist builds with a one-line install script, and also publish to crates.io: check the name `claudio` is free there, and keep the test programs `fake-claude` and `pty-relay` from installing with it
+- Release claudio 0.1.0 as the test release v0.1.0-rc.1 was released: in one commit, set the version to 0.1.0 and make the README install claudio with the one-line script, `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/niqodea/claudio/releases/latest/download/claudio-installer.sh | sh`, then push the tag `v0.1.0`. The link works only once a release that is not a pre-release exists. The README also tells whoever downloads an archive by hand on macOS to run `xattr -d com.apple.quarantine claudio`, since Gatekeeper kills a browser download of the unsigned binary, and signing it needs a paid Apple Developer account
+
+- Publish claudio to crates.io at 0.1.0: check the name `claudio` is free there, drop `publish = false`, and keep the test programs `fake-claude` and `pty-relay` from installing with it
 
 - Decide how to show tabs. claudio shows a tab as one space, so the cut at 88 columns counts right, but indentation made of tabs, as in Go code or a Makefile, shows flattened. A terminal moves a tab to its next tab stop, every 8 columns by default, so the tab's width depends on its column. less (`-x`), bat (`--tabs`) and vim (`tabstop`) replace a tab with spaces up to the next tab stop. Emoji sequences, like flags, also take different widths in different terminals
 
 - Test claudio in terminals other than tmux, like kitty, Alacritty, WezTerm, iTerm2 and GNOME Terminal, above all how a resize treats the input box, then say in claudio's README which work, in place of its line in "Good to know" that claudio is tested only in tmux and that a resize elsewhere may leave stray copies of the input box
 
 ### Later
+
+- Offer claudio through Homebrew, which cargo-dist can generate as a formula in a tap repository, like `niqodea/homebrew-tap`
 
 - Make the vi motions treat a letter and the accents written after it, like `e` and U+0301, as one character, as vim does with its composing characters. Such text comes mostly from pastes, like file names from macOS, and today `l` or `e` can stop on the accent alone (`src/vi.rs`, Known differences from vim)
 
