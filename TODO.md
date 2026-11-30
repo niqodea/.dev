@@ -41,8 +41,6 @@
 
 - Decide how to show tabs. claudio shows a tab as one space, so the cut at 88 columns counts right, but indentation made of tabs, as in Go code or a Makefile, shows flattened. A terminal moves a tab to its next tab stop, every 8 columns by default, so the tab's width depends on its column. less (`-x`), bat (`--tabs`) and vim (`tabstop`) replace a tab with spaces up to the next tab stop. Emoji sequences, like flags, also take different widths in different terminals
 
-- Review claudio's CONTRIBUTING.md and its other files people read, like the guide's and the design document's openings, as the README was reviewed: for whom each is, what it holds and what it leaves to another file, and short sentences that each make sense alone
-
 - Test claudio in terminals other than tmux, like kitty, Alacritty, WezTerm, iTerm2 and GNOME Terminal, above all how a resize treats the input box, then say in claudio's README which work, in place of its line in "Good to know" that claudio is tested only in tmux and that a resize elsewhere may leave stray copies of the input box
 
 ### Later
