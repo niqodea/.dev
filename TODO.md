@@ -57,8 +57,6 @@
 
 - Ring the terminal's bell, ASCII 7, when Claude's turn ends and when a request starts waiting, if someone asks for it. The bell takes nothing from the user: tmux marks the window in its status bar with `monitor-bell`, and `bell-action` decides whether the window in view rings too, so claudio rings always and leaves the rest to the terminal. The turn ends where `Output::note_state` goes back to `Status::Idle`, and a request arrives as `Event::Ask` in `read_claude`; a flag in `Output` that the input loop takes and writes, next to `take_text`, rings once for requests that arrive together
 
-- Tell idle from working at a glance on the label row. Today `idle` and what Claude does, like `running Bash`, show in the same grey, so telling whether Claude is done takes reading the words
-
 - Commit a generator of the README's picture of a session, so it follows claudio's look as it changes. Today the SVG is written from rows typed by hand, by a script outside the repo (`~/.cache/claudio-svg/gen.py`), with the styles copied from a capture of claudio in tmux. The generator would run claudio against `fake-claude` in tmux, with an answer of the fake's for the README's example, capture the pane with its colors (`tmux capture-pane -p -e -N`), and write each run of text pinned to its column, as the script does. A test could then fail when the committed SVG differs from what the generator writes
 
 - Consider drawing the question view below the conversation, growing the bottom of the terminal, instead of on the alternate screen, so the conversation that led to the questions stays in view
