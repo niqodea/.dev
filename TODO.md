@@ -24,6 +24,8 @@
 
 - tmux: send upstream the fix on branch `fix-wrapped-edge-space` in `~/oss/tmux`, with its regression test: in plain tmux, vi copy mode sticks on the word before a space in a wrapped line's last column, since `grid_line_length` strips that space. The word-wrapping fork, branch `niqodea`, builds on it
 
+- tmux: send upstream the fork's commit "Do not unzoom to add or remove a pane that floats over the zoomed pane" (`2f17d066` on branch `niqodea` of `tmux/submodules/tmux`), with its regression test `regress/modal-pane-zoom-keeps-size.sh`: a modal pane opened or closed over a zoomed pane resizes the zoomed pane there and back, which moves copy mode in its history. Cherry-pick it onto a branch from upstream master, apart from the OSC 2029 commits, and use the commit's body as the PR's description. Drop the commit instead if upstream merges GitHub issue 5668, which replaces window-wide zoom with per-pane zoom
+
 - Replace logic that guesses a time with waiting for the event it depends on:
   - approval: polls every 10 ms whether an action ended, and stops it after 60 s
 
