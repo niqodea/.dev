@@ -59,8 +59,6 @@
 
 - Tell idle from working at a glance on the label row. Today `idle` and what Claude does, like `running Bash`, show in the same grey, so telling whether Claude is done takes reading the words
 
-- Make a request that waits stand out on the label row, without orange. Orange means a warning, like a key that waits for its second press, while a question of Claude's is Claude's turn to wait for the user, not a danger, so orange there reads as a gotcha. Today the request's text, like `asking to run Bash`, shows in the same grey as the rest, and only `Y`, reversed, marks it; orange shows only once Enter would refuse the requests, as `Enter again refuses 2 questions`. The same change can drop `Y`, the count of requests that wait, for words, like `asking to run Bash · 1 more`, since a request waits only for a moment of a turn, as a queued message does, while the counts that stay, `B` for tasks and `A` for subagents, tell what lasts across turns
-
 - Commit a generator of the README's picture of a session, so it follows claudio's look as it changes. Today the SVG is written from rows typed by hand, by a script outside the repo (`~/.cache/claudio-svg/gen.py`), with the styles copied from a capture of claudio in tmux. The generator would run claudio against `fake-claude` in tmux, with an answer of the fake's for the README's example, capture the pane with its colors (`tmux capture-pane -p -e -N`), and write each run of text pinned to its column, as the script does. A test could then fail when the committed SVG differs from what the generator writes
 
 - Consider drawing the question view below the conversation, growing the bottom of the terminal, instead of on the alternate screen, so the conversation that led to the questions stays in view
