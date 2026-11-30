@@ -45,9 +45,13 @@
 
 - Test claudio in terminals other than tmux, like kitty, Alacritty, WezTerm, iTerm2 and GNOME Terminal, above all how a resize treats the input box, then say in claudio's README which work, in place of its line in "Good to know" that claudio is tested only in tmux and that a resize elsewhere may leave stray copies of the input box
 
-- Update the Claude Code that claudio pins to the latest version: `VERSION` and the `CHECKSUMS` from that version's manifest in `src/claude_code.rs`, then run `claudio claude check --paid` to see which contract checks still pass
+- Handle the heartbeat that Claude Code 2.1.323 and later sends every 30 seconds while hooks run long in `claude -p`, which claudio would show as an unknown message. Its shape is not documented, so see it first with a hook that sleeps over 30 seconds and the debug log, then show on the label row that a hook runs, and add a contract check
 
-- Find out online which features of the interactive Claude Code people use most, and check which of them claudio covers. One it lacks is `/btw`, which seems not to work in print mode (`claude -p`), which claudio runs
+- Show the plugin load errors that Claude Code 2.1.323 and later lists in `init.plugin_errors`, which claudio ignores today
+
+- When claudio next moves past Claude Code 2.1.332, check send now against its change to mid-turn messages, which it marks `isSynthetic: true` when relayed rather than typed. claudio pins the stable channel, at 2.1.326 now
+
+- Find out online which features of the interactive Claude Code people use most, and check which of them claudio covers. One it lacks is `/btw`, which seems not to work in print mode (`claude -p`), which claudio runs. Claude Code's changelog shows these in use too: `/loop` and scheduled tasks in `/tasks`, `/goal`, `/rewind`, `/fork`, `/diff`, `/context` and `/help <command>`
 
 ### Later
 
