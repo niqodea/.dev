@@ -45,6 +45,10 @@
 
 - Test claudio in terminals other than tmux, like kitty, Alacritty, WezTerm, iTerm2 and GNOME Terminal, above all how a resize treats the input box, then say in claudio's README which work, in place of its line in "Good to know" that claudio is tested only in tmux and that a resize elsewhere may leave stray copies of the input box
 
+- Update the Claude Code that claudio pins to the latest version: `VERSION` and the `CHECKSUMS` from that version's manifest in `src/claude_code.rs`, then run `claudio claude check --paid` to see which contract checks still pass
+
+- Find out online which features of the interactive Claude Code people use most, and check which of them claudio covers. One it lacks is `/btw`, which seems not to work in print mode (`claude -p`), which claudio runs
+
 ### Later
 
 - Offer claudio through Homebrew, which cargo-dist can generate as a formula in a tap repository, like `niqodea/homebrew-tap`
@@ -62,8 +66,6 @@
 - Commit a generator of the README's picture of a session, so it follows claudio's look as it changes. Today the SVG is written from rows typed by hand, by a script outside the repo (`~/.cache/claudio-svg/gen.py`), with the styles copied from a capture of claudio in tmux. The generator would run claudio against `fake-claude` in tmux, with an answer of the fake's for the README's example, capture the pane with its colors (`tmux capture-pane -p -e -N`), and write each run of text pinned to its column, as the script does. A test could then fail when the committed SVG differs from what the generator writes
 
 - Consider drawing the question view below the conversation, growing the bottom of the terminal, instead of on the alternate screen, so the conversation that led to the questions stays in view
-
-- Add btw command if possible
 
 - Reconsider setting code in bold. Bold otherwise means what to read first, like headings, tool names and the option under the cursor, while code in bold means literal text, as in man pages. Backticks tell code from strong text, so it works for now, but it is the first use to change if bold gets crowded
 
