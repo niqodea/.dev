@@ -25,7 +25,8 @@ case "$os" in
 esac
 
 # Built from our fork, which adds OSC 2029: a program marks a line with it, and tmux wraps that line at spaces instead of at the pane's edge, also when the pane resizes
-# No release of tmux has it
+# The fork also stops tmux from resizing a zoomed pane when a popup opens or closes over it, which moved copy mode in that pane
+# No release of tmux has either change
 source_path="$root/submodules/tmux"
 version="$(sed -n 's/^AC_INIT(\[tmux\], *\(.*\))$/\1/p' "$source_path/configure.ac")"
 tmux_path="$HOME/.local/opt/tmux-$version"
