@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Label the matches on screen, and copy the one whose label is typed.
 
-Opens a popup that covers the pane exactly and runs this script again with `pick`, which prints
-the pane's text with labels over its matches, so they look drawn on the pane. Labels replace
-characters instead of adding any, so every character stays in its column.
+Opens a modal floating pane that covers the pane exactly and runs this script again with `pick`,
+which prints the pane's text with labels over its matches, so they look drawn on the pane. Labels
+replace characters instead of adding any, so every character stays in its column.
 """
 
 import itertools
@@ -73,13 +73,20 @@ class Match(NamedTuple):
 
 
 def main() -> None:
+    # Commands without -t in the floating pane act on the floating pane, so pick is given the id of
+    # the pane to fish
+    target = ["-t", sys.argv[2]] if sys.argv[1:2] == ["pick"] else []
     # Copy mode can show history, scrolled back by scroll_position lines, and is empty outside it
-    scroll, width, height = run(
+    scroll, width, height, left, top, pane = run(
         [
             "tmux",
             "display-message",
             "-p",
-            "#{e|+:0,#{scroll_position}} #{pane_width} #{pane_height}",
+            *target,
+            (
+                "#{e|+:0,#{scroll_position}} #{pane_width} #{pane_height} #{pane_left} #{pane_top}"
+                " #{pane_id}"
+            ),
         ]
     ).split()
     # -F starts each row with its flags, where W marks a row that wraps onto the next one
@@ -88,7 +95,7 @@ def main() -> None:
     # The whole history is captured, so a line that starts above the rows in view or ends below
     # them comes back whole
     captured = run(
-        ["tmux", "capture-pane", "-p", "-N", "-F", "-S", "-", "-E", "-"]
+        ["tmux", "capture-pane", "-p", "-N", "-F", "-S", "-", "-E", "-", "-t", pane]
     ).splitlines()
     first_in_view = len(captured) - int(height) - int(scroll)
     lines = join_rows(captured, range(first_in_view, first_in_view + int(height)))
@@ -101,10 +108,40 @@ def main() -> None:
     if not matches:
         run(["tmux", "display-message", "Nothing to fish on screen"])
         return
-    if sys.argv[1:] != ["pick"]:
-        # P puts the popup at the pane, and -EE keeps it open when the script fails, to show why
-        popup = ["-B", "-EE", "-x", "P", "-y", "P", "-w", width, "-h", height]
-        run(["tmux", "display-popup", *popup, sys.argv[0], "pick"])
+    if not target:
+        # -O blocks the other panes until pick exits, and -K sends pick every key, prefix included
+        # display-popup is deprecated since popups became floating panes
+        # Ref: https://github.com/tmux/tmux/issues/5135
+        floating = [
+            "-O",
+            "-K",
+            "-B",
+            "none",
+            "-X",
+            left,
+            "-Y",
+            top,
+            "-x",
+            width,
+            "-y",
+            height,
+        ]
+        run(
+            [
+                "tmux",
+                "new-pane",
+                *floating,
+                sys.argv[0],
+                "pick",
+                pane,
+                # The pane stays open when pick fails, to show why, until a key is pressed
+                ";",
+                "set-option",
+                "-p",
+                "remain-on-exit",
+                "failed-key",
+            ]
+        )
         return
 
     # The longest matches, like URLs, are the likeliest to be copied, so they get the easiest labels
