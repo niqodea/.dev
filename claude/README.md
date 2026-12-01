@@ -71,6 +71,10 @@ Claude can then use a CLI it has not run yet the way it uses the others, without
 A CLI differs only where its service makes it, like the handle a file goes by.
 Ref: [Command Line Interface Guidelines](https://clig.dev/#subcommands), [Consistency and Standards](https://www.nngroup.com/articles/consistency-and-standards/)
 
+We write CLIs rather than MCP servers, because Claude can filter a CLI's output, save it to a file, and combine it with other commands, and our approval flow runs on commands.
+The cost is that a CLI's output goes through the shell, where Claude can pipe it into `grep` and throw away its standard error, so that a failure reads like an empty result.
+An MCP tool returns its result and its errors to Claude in one piece, so it does not have this risk.
+
 ### Loops
 
 `,claude-loop <name>` starts Claude on a loop of tasks it repeats every 30 minutes, as [`loop/`](loop/README.md) describes.
