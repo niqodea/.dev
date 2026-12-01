@@ -12,6 +12,7 @@ keeps its refresh token in the macOS Keychain.
 
 import argparse
 import getpass
+import http.client
 import itertools
 import json
 import os
@@ -191,7 +192,7 @@ class Event:
 
 
 class GraphError(Exception):
-    """An error Microsoft Graph answered a call with."""
+    """A call to Microsoft Graph that failed."""
 
 
 class TokenError(Exception):
@@ -263,6 +264,10 @@ class Graph:
         return self._send(request)
 
     def _send(self, request: urllib.request.Request) -> bytes:
+        """Return the response's content, waiting out each rate limit, and
+        sending a GET again once when the connection drops.
+        """
+        is_retried = False
         while True:
             try:
                 with urllib.request.urlopen(
@@ -278,6 +283,20 @@ class Graph:
                 raise GraphError(
                     f"{error_body['error']['code']}: {error_body['error']['message']}"
                 ) from error
+            # The connection can drop after Graph acted on the request, so only
+            # a GET, which changes nothing, is sent again
+            # Ref: https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
+            except (http.client.IncompleteRead, ConnectionError) as error:
+                if request.get_method() != "GET":
+                    raise GraphError(
+                        f"{request.full_url}: the connection dropped, so Graph may"
+                        f" or may not have acted on the request: {error!r}"
+                    ) from error
+                if is_retried:
+                    raise GraphError(
+                        f"{request.full_url}: the connection dropped twice: {error!r}"
+                    ) from error
+                is_retried = True
 
 
 def main() -> None:

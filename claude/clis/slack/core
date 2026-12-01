@@ -12,6 +12,7 @@ post, kept in the Keychain as slack-write-cli.
 """
 
 import argparse
+import http.client
 import itertools
 import json
 import os
@@ -30,7 +31,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Literal, NewType, NoReturn, Protocol, assert_never
+from typing import Any, Literal, NewType, NoReturn, Protocol, assert_never, get_args
 
 UserId = NewType("UserId", str)
 ConversationId = NewType("ConversationId", str)
@@ -294,7 +295,7 @@ class Unread:
 
 
 class SlackError(Exception):
-    """An error Slack answered a call with."""
+    """A call to Slack that failed."""
 
 
 class UsageError(Exception):
@@ -325,8 +326,11 @@ class Slack:
             data=urllib.parse.urlencode(params).encode(),
             headers={"Authorization": f"Bearer {self._token}"},
         )
+        # Slack takes every method as a POST, so the method, not the HTTP
+        # verb, says whether the call changes anything
+        is_read = method in get_args(ReadMethod.__value__)
         body: Mapping[str, Any] = json.loads(
-            self._send(request, urllib.request.build_opener())
+            self._send(request, urllib.request.build_opener(), is_read)
         )
         match body:
             case {"ok": True}:
@@ -355,7 +359,9 @@ class Slack:
         # which following would save in place of the file
         # Ref: https://docs.slack.dev/messaging/working-with-files#download
         try:
-            return self._send(request, urllib.request.build_opener(NoRedirect))
+            return self._send(
+                request, urllib.request.build_opener(NoRedirect), is_read=True
+            )
         except urllib.error.HTTPError as error:
             if not 300 <= error.code < 400:
                 raise
@@ -365,20 +371,40 @@ class Slack:
             )
 
     def _send(
-        self, request: urllib.request.Request, opener: urllib.request.OpenerDirector
+        self,
+        request: urllib.request.Request,
+        opener: urllib.request.OpenerDirector,
+        is_read: bool,
     ) -> bytes:
-        """Return the response's content, waiting out each rate limit."""
-        # Slack answers a rate limit on any of its HTTP APIs with a 429, and the
-        # seconds to wait in Retry-After
-        # Ref: https://docs.slack.dev/apis/web-api/rate-limits#headers
+        """Return the response's content, waiting out each rate limit, and
+        sending a read again once when the connection drops.
+        """
+        is_retried = False
         while True:
             try:
                 with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
                     return response.read()
+            # Slack answers a rate limit on any of its HTTP APIs with a 429, and
+            # the seconds to wait in Retry-After
+            # Ref: https://docs.slack.dev/apis/web-api/rate-limits#headers
             except urllib.error.HTTPError as error:
                 if error.code != 429:
                     raise
                 time.sleep(int(error.headers["Retry-After"]))
+            # The connection can drop after Slack acted on the request, so only
+            # a read is sent again
+            # Ref: https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
+            except (http.client.IncompleteRead, ConnectionError) as error:
+                if not is_read:
+                    raise SlackError(
+                        f"{request.full_url}: the connection dropped, so Slack may"
+                        f" or may not have acted on the request: {error!r}"
+                    ) from error
+                if is_retried:
+                    raise SlackError(
+                        f"{request.full_url}: the connection dropped twice: {error!r}"
+                    ) from error
+                is_retried = True
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
