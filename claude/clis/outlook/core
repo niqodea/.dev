@@ -483,6 +483,7 @@ examples:
                 # Exclusive, so a file already there is never overwritten
                 with args.path.open("xb") as file:
                     file.write(content)
+                print(f"Saved {len(content):,} bytes to {args.path}")
             case "calendar":
                 since = (
                     args.since
