@@ -36,6 +36,7 @@ UserId = NewType("UserId", str)
 ConversationId = NewType("ConversationId", str)
 MessageTimestamp = NewType("MessageTimestamp", str)
 UserName = NewType("UserName", str)
+FileId = NewType("FileId", str)
 
 # SLACK_TOKEN only has read scopes, so a method outside this list would fail
 # Each method needs its scope in manifest.json, and the two have to match,
@@ -45,6 +46,7 @@ type ReadMethod = Literal[
     "conversations.history",
     "conversations.info",
     "conversations.replies",
+    "files.info",
     "search.messages",
     "users.conversations",
     "users.info",
@@ -56,6 +58,11 @@ type WriteMethod = Literal["chat.postMessage"]
 # Someone is waiting at the terminal, and an answer later than this is not worth
 # waiting for
 TIMEOUT_SECONDS = 30
+# The only host that receives the token with a download. A file another app
+# added to Slack has its url_private on that app's host, which must never get
+# the token
+# Ref: https://docs.slack.dev/messaging/working-with-files#download
+FILE_HOST = "files.slack.com"
 # Slack recommends at most 200 items per page
 # Ref: https://docs.slack.dev/apis/web-api/pagination
 PAGE_SIZE = 200
@@ -181,6 +188,12 @@ class Reaction:
 
 
 @dataclass(frozen=True)
+class File:
+    id: FileId
+    name: str
+
+
+@dataclass(frozen=True)
 class Post:
     """What a message says, wherever Slack shows it."""
 
@@ -188,7 +201,7 @@ class Post:
     author: Author
     text: str
     # None for a file that was deleted, or that you cannot open
-    file_names: tuple[str | None, ...]
+    files: tuple[File | None, ...]
 
 
 @dataclass(frozen=True)
@@ -323,9 +336,58 @@ class Slack:
                     raise
                 time.sleep(int(error.headers["Retry-After"]))
                 continue
-            if not body["ok"]:
-                raise SlackError(f"{method}: {body['error']}")
-            return body
+            match body:
+                case {"ok": True}:
+                    return body
+                case {"error": "missing_scope", "needed": scope}:
+                    raise SlackError(
+                        f"{method}: the token lacks the {scope} scope. Add it to"
+                        " the app, reinstall the app, and keep its new token in"
+                        " the Keychain, see README.md"
+                    )
+                case _:
+                    raise SlackError(f"{method}: {body['error']}")
+
+    def download(self, url: str) -> bytes:
+        """Return the content of a file Slack hosts."""
+        parts = urllib.parse.urlparse(url)
+        if parts.scheme != "https" or parts.hostname != FILE_HOST:
+            raise SlackError(
+                f"{url} is not on {FILE_HOST}, so it does not get the token"
+            )
+        request = urllib.request.Request(
+            url, headers={"Authorization": f"Bearer {self._token}"}
+        )
+        # urllib follows a redirect with the token, even to another host. Slack
+        # also answers a token it refuses with a redirect to its sign-in page,
+        # which following would save in place of the file
+        # Ref: https://docs.slack.dev/messaging/working-with-files#download
+        opener = urllib.request.build_opener(NoRedirect)
+        try:
+            with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if not 300 <= error.code < 400:
+                raise
+            raise SlackError(
+                f"{url}: Slack redirected the download to"
+                f" {error.headers['Location']}, which is not followed"
+            )
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Make a redirect fail as an HTTPError, instead of following it."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> None:
+        return None
 
 
 class Directory:
@@ -511,6 +573,7 @@ examples:
   command mentions --days 7                             the past week's mentions of you
   command unread                                        everything you have not read
   command unread @alice                                 what you have not read in a DM
+  command download F0CMWHJJSCT ~/Downloads/image.png    save a file a message lists
   command post eng 'Deployed to prod'                   request a message in #eng
   command reply C0988R6JM7S/p1727000000123456 'Fixed'   request a reply in a thread
 """,
@@ -568,6 +631,18 @@ examples:
     )
     unread_parser.add_argument(
         "conversation", nargs="?", help="#channel, @person, or an id"
+    )
+
+    download_parser = commands.add_parser(
+        "download", help="save a file a message lists to a new file"
+    )
+    download_parser.add_argument(
+        "file_id", type=FileId, help="the file's ID, as [file: <ID> <name>] prints it"
+    )
+    download_parser.add_argument(
+        "path",
+        type=parse_new_file_path,
+        help="the file to save it to, which must not exist yet",
     )
 
     post_parser = commands.add_parser(
@@ -728,6 +803,13 @@ examples:
                 if args.conversation is None:
                     last_full_unread_path.parent.mkdir(parents=True, exist_ok=True)
                     last_full_unread_path.touch()
+            case "download":
+                file = slack.call("files.info", {"file": args.file_id})["file"]
+                content = slack.download(get_download_url(file))
+                # Exclusive, so a file already there is never overwritten
+                with args.path.open("xb") as destination:
+                    destination.write(content)
+                print(f"Saved {len(content):,} bytes to {args.path}")
             case "post":
                 directory = Directory.load(slack)
                 conversation_id = directory.find_conversation_id(args.conversation)
@@ -745,8 +827,22 @@ examples:
                 submit_message(PostMessage(args.thread.conversation_id, place, text))
             case _:
                 raise ValueError(f"Unknown command {args.command}")
-    except (SlackError, UsageError) as error:
+    except (SlackError, UsageError, FileExistsError) as error:
         sys.exit(str(error))
+
+
+def get_download_url(file: Mapping[str, Any]) -> str:
+    match file:
+        # Another app added the file, and keeps it on its own host
+        # Ref: https://docs.slack.dev/messaging/working-with-files#remote
+        case {"is_external": True, "id": file_id, "url_private": url}:
+            raise UsageError(f"{file_id} is not stored in Slack. Open it at {url}")
+        # url_private redirects a file a browser can show, like a PDF, to
+        # slack-files.com, and url_private_download returns the file itself
+        case {"url_private_download": url}:
+            return url
+        case _:
+            raise UsageError(f"{file['id']} has no content to download")
 
 
 def submit_message(message: PostMessage) -> NoReturn:
@@ -907,6 +1003,17 @@ def read_keychain_token(service: str) -> str:
     if result.returncode != 0:
         sys.exit(f"The Keychain has no {service} token, see README.md")
     return result.stdout.strip()
+
+
+def parse_new_file_path(value: str) -> Path:
+    # Checked before the download, which can take minutes. A missing folder is
+    # not created, since a mistyped one would save the file somewhere unexpected
+    path = Path(value)
+    if not path.parent.is_dir():
+        raise argparse.ArgumentTypeError(f"No folder {path.parent}")
+    if path.exists():
+        raise argparse.ArgumentTypeError(f"{path} already exists")
+    return path
 
 
 def parse_limit(value: str) -> int:
@@ -1380,7 +1487,7 @@ def parse_post(item: Mapping[str, Any]) -> Post:
         timestamp=MessageTimestamp(item["ts"]),
         author=author,
         text=item["text"] if item["text"] != "" else "\n".join(sections),
-        file_names=tuple(parse_file_name(file) for file in item.get("files", [])),
+        files=tuple(parse_file(file) for file in item.get("files", [])),
     )
 
 
@@ -1405,14 +1512,14 @@ def parse_shared_post(attachment: Mapping[str, Any]) -> Post:
         timestamp=MessageTimestamp(attachment["ts"]),
         author=author,
         text=attachment.get("text", ""),
-        file_names=tuple(parse_file_name(file) for file in attachment.get("files", [])),
+        files=tuple(parse_file(file) for file in attachment.get("files", [])),
     )
 
 
-def parse_file_name(file: Mapping[str, Any]) -> str | None:
+def parse_file(file: Mapping[str, Any]) -> File | None:
     match file:
-        case {"name": str(name)}:
-            return name
+        case {"id": str(file_id), "name": str(name)}:
+            return File(FileId(file_id), name)
         # Slack leaves a placeholder for a file that was deleted, or that you
         # cannot open
         case {"mode": "tombstone"}:
@@ -1680,8 +1787,8 @@ class TerminalFormatter:
             for line in text.split("\n")
             for wrapped in wrap(line, width)
         ]
-        for name in post.file_names:
-            label = name if name is not None else "unavailable"
+        for file in post.files:
+            label = f"{file.id} {file.name}" if file is not None else "unavailable"
             lines.append(prefix + self._paint(f"file: {label}", self._DIM))
         return lines
 
@@ -1866,7 +1973,7 @@ def format_post(post: Post, directory: Directory) -> str:
     at = format_timestamp(post.timestamp)
     author = format_author(post.author, directory)
     text = format_text(post.text, directory)
-    files = "".join(format_file_name(name) for name in post.file_names)
+    files = "".join(format_file(file) for file in post.files)
     return f"{at} {author}: {text}{files}"
 
 
@@ -1875,8 +1982,10 @@ def indent_continuation(output: str) -> str:
     return output.replace("\n", "\n" + CONTINUATION_INDENT)
 
 
-def format_file_name(name: str | None) -> str:
-    return f" [file: {name}]" if name is not None else " [unavailable file]"
+def format_file(file: File | None) -> str:
+    if file is None:
+        return " [unavailable file]"
+    return f" [file: {file.id} {file.name}]"
 
 
 def to_datetime(timestamp: MessageTimestamp) -> datetime:
