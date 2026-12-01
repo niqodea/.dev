@@ -14,6 +14,7 @@
         "mpim:read",
         "mpim:history",
         "users:read",
+        "files:read",
         "search:read"
       ]
     }

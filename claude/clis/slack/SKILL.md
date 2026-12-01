@@ -13,6 +13,7 @@ Quick start:
 - Messages the user has not read, and new replies in threads they follow: `${CLAUDE_SKILL_DIR}/command unread`, or in one conversation `${CLAUDE_SKILL_DIR}/command unread eng`
 - Messages that mention the user: `${CLAUDE_SKILL_DIR}/command mentions --days 7`
 - Advanced search, with Slack's own syntax: `${CLAUDE_SKILL_DIR}/command search 'from:@alice in:#eng deploy' --limit 20`
+- Save a file a message lists, as `[file: <ID> <name>]`, to a new file: `${CLAUDE_SKILL_DIR}/command download F0CMWHJJSCT /tmp/image.png`
 - Request a message: `${CLAUDE_SKILL_DIR}/command post eng 'Deployed to prod'`, or a reply in a thread: `${CLAUDE_SKILL_DIR}/command reply '<thread ID or link>' 'Fixed'`
 
 `read` and `mentions` give the latest 50 unless given `--limit`, `--days` or `--since`, and `search` the first 20 unless given `--limit`. Each says on stderr, before the results, when it left some out.
