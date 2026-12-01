@@ -6,6 +6,7 @@ Reads DISCORD_TOKEN, the token of a bot that is a member of one server.
 
 import argparse
 import dataclasses
+import http.client
 import itertools
 import json
 import os
@@ -186,7 +187,7 @@ class Unreadable:
 
 
 class DiscordError(Exception):
-    """An error Discord answered a call with."""
+    """A call to Discord that failed."""
 
 
 class MissingAccess(DiscordError):
@@ -212,6 +213,7 @@ class Discord:
             f"{API_URL}{path}{query}",
             headers={"Authorization": f"Bot {self._token}", "User-Agent": USER_AGENT},
         )
+        is_retried = False
         while True:
             try:
                 with urllib.request.urlopen(
@@ -226,6 +228,15 @@ class Discord:
                 if body["code"] == MISSING_ACCESS_CODE:
                     raise MissingAccess(f"{path}: {body['message']}")
                 raise DiscordError(f"{path}: {body['message']}")
+            # A GET changes nothing, so it is sent again once when the
+            # connection drops
+            # Ref: https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
+            except (http.client.IncompleteRead, ConnectionError) as error:
+                if is_retried:
+                    raise DiscordError(
+                        f"{path}: the connection dropped twice: {error!r}"
+                    ) from error
+                is_retried = True
 
 
 class Directory:
