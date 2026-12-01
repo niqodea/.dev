@@ -325,28 +325,20 @@ class Slack:
             data=urllib.parse.urlencode(params).encode(),
             headers={"Authorization": f"Bearer {self._token}"},
         )
-        while True:
-            try:
-                with urllib.request.urlopen(
-                    request, timeout=TIMEOUT_SECONDS
-                ) as response:
-                    body: Mapping[str, Any] = json.load(response)
-            except urllib.error.HTTPError as error:
-                if error.code != 429:
-                    raise
-                time.sleep(int(error.headers["Retry-After"]))
-                continue
-            match body:
-                case {"ok": True}:
-                    return body
-                case {"error": "missing_scope", "needed": scope}:
-                    raise SlackError(
-                        f"{method}: the token lacks the {scope} scope. Add it to"
-                        " the app, reinstall the app, and keep its new token in"
-                        " the Keychain, see README.md"
-                    )
-                case _:
-                    raise SlackError(f"{method}: {body['error']}")
+        body: Mapping[str, Any] = json.loads(
+            self._send(request, urllib.request.build_opener())
+        )
+        match body:
+            case {"ok": True}:
+                return body
+            case {"error": "missing_scope", "needed": scope}:
+                raise SlackError(
+                    f"{method}: the token lacks the {scope} scope. Add it to"
+                    " the app, reinstall the app, and keep its new token in"
+                    " the Keychain, see README.md"
+                )
+            case _:
+                raise SlackError(f"{method}: {body['error']}")
 
     def download(self, url: str) -> bytes:
         """Return the content of a file Slack hosts."""
@@ -362,10 +354,8 @@ class Slack:
         # also answers a token it refuses with a redirect to its sign-in page,
         # which following would save in place of the file
         # Ref: https://docs.slack.dev/messaging/working-with-files#download
-        opener = urllib.request.build_opener(NoRedirect)
         try:
-            with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
-                return response.read()
+            return self._send(request, urllib.request.build_opener(NoRedirect))
         except urllib.error.HTTPError as error:
             if not 300 <= error.code < 400:
                 raise
@@ -373,6 +363,22 @@ class Slack:
                 f"{url}: Slack redirected the download to"
                 f" {error.headers['Location']}, which is not followed"
             )
+
+    def _send(
+        self, request: urllib.request.Request, opener: urllib.request.OpenerDirector
+    ) -> bytes:
+        """Return the response's content, waiting out each rate limit."""
+        # Slack answers a rate limit on any of its HTTP APIs with a 429, and the
+        # seconds to wait in Retry-After
+        # Ref: https://docs.slack.dev/apis/web-api/rate-limits#headers
+        while True:
+            try:
+                with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
+                    return response.read()
+            except urllib.error.HTTPError as error:
+                if error.code != 429:
+                    raise
+                time.sleep(int(error.headers["Retry-After"]))
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
