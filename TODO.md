@@ -87,3 +87,5 @@
 
 - Consider keeping inline code in prose whole when the terminal wraps at spaces, as if it were one word, since a break at a space inside it splits one piece of code into what reads as two. Inline code too long for a row would wrap at the edge, as code blocks do, for the reason claudio's `src/markdown.rs` gives on `prose_wrap`. The terminal needs a way to be told which spaces it must not break at: a no-break space, U+00A0, would do it, but copies as a different character, so it likely takes a mark of its own, next to `OSC 2029`
 
+- Decide whether claudio's Ctrl+K takes queued messages back into the box as Ctrl+C does. Today it does only while no task runs in the background, where its effect is Ctrl+C's (`OnMessage::Stop` in `src/keys.rs`), and not as `OnMessage::Kill`, so whether the messages come back depends on tasks the user may not think of. Taking them back on every Ctrl+K would follow Ctrl+C's reason, on `OnMessage::Stop`
+
