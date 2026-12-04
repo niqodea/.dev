@@ -87,3 +87,5 @@
 
 - Consider keeping inline code in prose whole when the terminal wraps at spaces, as if it were one word, since a break at a space inside it splits one piece of code into what reads as two. Inline code too long for a row would wrap at the edge, as code blocks do, for the reason claudio's `src/markdown.rs` gives on `prose_wrap`. The terminal needs a way to be told which spaces it must not break at: a no-break space, U+00A0, would do it, but copies as a different character, so it likely takes a mark of its own, next to `OSC 2029`
 
+
+- Give the result lines of more tools a form of their own, read from `tool_use_result`, the tool's output as a structure that Claude Code adds to each result, as claudio already does for the answers of `AskUserQuestion`. Examples: an edit's diff, a command's exit code. The Agent SDK's `sdk-tools.d.ts` types the structure of each built-in tool, like `AskUserQuestionOutput`, and every other tool, like an MCP tool's, keeps the line of its text
