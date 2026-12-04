@@ -7,5 +7,6 @@
   },
   "permissions": {
     "defaultMode": "auto"
-  }
+  },
+  "outputStyle": "Concise"
 }
