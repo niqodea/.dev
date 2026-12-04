@@ -89,3 +89,7 @@
 
 
 - Give the result lines of more tools a form of their own, read from `tool_use_result`, the tool's output as a structure that Claude Code adds to each result, as claudio already does for the answers of `AskUserQuestion`. Examples: an edit's diff, a command's exit code. The Agent SDK's `sdk-tools.d.ts` types the structure of each built-in tool, like `AskUserQuestionOutput`, and every other tool, like an MCP tool's, keeps the line of its text
+
+- Make claudio tell the user that the Claude sign-in is about to expire, as a notice that names the dates and `claude auth login`, not as a red failure. `claude --print` writes `Warning: this sign-in ends between <date> and <date>` a few days before, and claudio shows every line of Claude Code's error output as a failure, since `push_stderr` in `src/render.rs` assumes Claude Code writes there only on failure. First check whether Claude Code in claudio's stream mode reports the warning, and how: on its error output, or as a message of its own
+
+- Make claudio refuse a command Claude Code does not have, like `:mode auto`, on the command line itself: Enter keeps the line open and says `Claude Code has no command /mode`, instead of sending it. Claude Code passes an unknown command to Claude as a message, so today it costs a turn, and only Claude's reply says it did not run. The check uses the commands Claude Code lists for the session, the list Tab already completes from, so it does not go stale the way the list `docs/design.md` rules out would
