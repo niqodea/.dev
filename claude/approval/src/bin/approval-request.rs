@@ -23,7 +23,7 @@ Examples:
   claude-approval-request status  what waits, and what was decided
 
 A CLI requests an action with the submit link in its folder, like
-  ~/.config/approval/clis/avatar/submit approve-consent '{\"environment\": \"prod\", ...}'";
+  ~/.config/approval/clis/slack/submit post-message '{\"channel\": \"C0123456789\", ...}'";
 // Few enough that the person reads every one, and the agent waits for decisions
 // instead of piling up more
 const MAX_PENDING_JOBS: usize = 5;

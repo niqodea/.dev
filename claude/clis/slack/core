@@ -598,16 +598,16 @@ examples:
   command read general --limit 100                      latest 100 messages in #general
   command read @alice --days 7                          the past week of a DM
   command read general --since 2026-09-26 --days 2      the weekend of the 26th
-  command thread C0988R6JM7S/p1727000000123456         a thread, by the ID `read` prints
+  command thread C0123456789/p1727000000123456         a thread, by the ID `read` prints
   command thread 'https://x.slack.com/archives/C…/p…'   a thread, from a copied link
   command search 'in:#general after:2026-09-25' -n 50   Slack's own search syntax
-  command search 'from:@alice in:#eng deploy' --limit 50
+  command search 'from:@alice in:#general release' --limit 50
   command mentions --days 7                             the past week's mentions of you
   command unread                                        everything you have not read
   command unread @alice                                 what you have not read in a DM
-  command download F0CMWHJJSCT ~/Downloads/image.png    save a file a message lists
-  command post eng 'Deployed to prod'                   request a message in #eng
-  command reply C0988R6JM7S/p1727000000123456 'Fixed'   request a reply in a thread
+  command download F0123456789 ~/Downloads/image.png    save a file a message lists
+  command post general 'Released v1.2.0'                request a message in #general
+  command reply C0123456789/p1727000000123456 'Fixed'   request a reply in a thread
 """,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -631,7 +631,7 @@ examples:
     thread_parser.add_argument(
         "thread",
         type=parse_thread,
-        help="the thread's ID, like C0988R6JM7S/p1727000000123456, or its link",
+        help="the thread's ID, like C0123456789/p1727000000123456, or its link",
     )
 
     search_parser = commands.add_parser(
@@ -694,7 +694,7 @@ examples:
     reply_parser.add_argument(
         "thread",
         type=parse_thread,
-        help="the thread's ID, like C0988R6JM7S/p1727000000123456, or its link",
+        help="the thread's ID, like C0123456789/p1727000000123456, or its link",
     )
     reply_parser.add_argument(
         "text", help="the reply, in Slack's mrkdwn, where <@name> tags a person"
@@ -1110,7 +1110,7 @@ def parse_thread(value: str) -> Thread:
     )
     if match is None:
         raise argparse.ArgumentTypeError(
-            f"{value} is not a thread ID like C0988R6JM7S/p1727000000123456, or a Slack link"
+            f"{value} is not a thread ID like C0123456789/p1727000000123456, or a Slack link"
         )
     # A link to a reply carries the thread it belongs to in the query
     query = urllib.parse.parse_qs(urllib.parse.urlparse(value).query)
