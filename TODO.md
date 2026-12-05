@@ -6,6 +6,15 @@
 
 - Make the CLIs in `claude/clis` work on Debian too: slack, discord and outlook keep their tokens in the macOS Keychain, which pass, from the `utils` module, could replace on both systems. outlook also saves the refresh token it gets back, so it needs pass to write as well as read
 
+- Write a `keys` CLI that makes each API key a named fact, like `dev livekit`, instead of a line in a `.env` file to grep and copy without leaking. The keys live in pass, which works on macOS and Debian, or in 1Password, through `op`, so no plaintext file holds them. The CLI never prints a value by default:
+  - `keys list` prints the environments, services and variable names it knows, with no values
+  - `keys run dev livekit -- <command>` runs the command with `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in its environment, so the values reach the process but not the terminal, the shell history or Claude's transcript
+  - `keys set dev livekit` reads the values from a hidden prompt, and `keys check dev livekit` calls the service to say whether the key still works
+  - Claude could then use a key through the CLI without ever reading it
+  - First compare with `op run` and `op://` references, which already inject 1Password secrets into a command, and write the CLI only for what they lack, such as the short `dev livekit` names
+
+- Add a Linear CLI to `claude/clis`, next to slack, outlook and discord, to read and check the backlog
+
 - Decide whether `claude/install-bin` should keep installing the CLIs in `claude/clis`, or whether another way fits better, like a step each CLI describes for itself
 
 - Make a warning a field ,claude-approval itself highlights, once two or three CLIs need one, like the replies the slack CLI's `describe` shows when a thread got new ones after the request
@@ -34,6 +43,9 @@
 ## claudio
 
 ### Before going public
+
+- Review claudio's commits from `3969e90` to `a6b83bb` with a critical eye and a fresh mind, and remove the complexity they added. Here they are the submodule bumps from `bb6dda4` to `95b624e`, and together they add about 2,500 lines to 17 files. They grew from queueing messages with Ctrl+Q into a chain of fixes, each found while fixing the one before: a stop's queued messages come back to the box in key order, and claudio shows what Claude Code reports instead of what it predicts. Each fix also brought contract checks and changes to `fake-claude`. Ask of each part whether a simpler design does without it
+  - claudio `1615be8`, not pushed yet, already cut send now and the wait for the moves' answers. Push it with the review's cuts
 
 - Keep the TODO on bare mode in claudio's `src/claude_code.rs` in view: Claude Code's docs say `--bare` will become the default for `-p`, and bare mode ignores the subscription login, so the release that does it needs claudio to turn it back off
 
