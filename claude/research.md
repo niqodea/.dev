@@ -16,6 +16,12 @@ A minimal harness, with one bash tool and a 200-word prompt that describes the r
 Measured on: Claude Opus 5.5, GPT-6-astra and Gemini 4 Carbon, and the weaker Claude Sonnet 5.5, GPT-6 Sol and DeepSeek V4.1 Flash (2026).
 Ref: https://arxiv.org/abs/2612.02442
 
+So `dotfiles/.claude%2Fsettings.json` drops from every session what we do not use. The first three settings took the first request of a session from about 77K to about 61K characters:
+- `disableClaudeAiConnectors`, `syncClaudeAiSkills` and `syncClaudeAiPlugins` drop the claude.ai connectors and the skills and plugins synced from claude.ai
+- `includeGitInstructions: false` drops Claude Code's own instructions for commits and pull requests, which `CLAUDE.md` replaces, and the git status at the start of a session, which Claude can read itself
+- `skillOverrides` hides from Claude the built-in skills we start ourselves or ask for by name, while `/name` still runs them. Their descriptions ask Claude to load them eagerly, and `claude-api` alone adds about 30K characters to the conversation
+Ref: https://code.claude.com/docs/en/settings-reference
+
 ## Enforce a tool call in the harness
 
 Models are weak at deciding when to call a tool: they call tools when they should ask a question or say the tools cannot help, and GPT-4o made up a tool call in 26% of the questions where no tool was available.

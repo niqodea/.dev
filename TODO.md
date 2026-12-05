@@ -15,7 +15,19 @@
 
 - Add a Linear CLI to `claude/clis`, next to slack, outlook and discord, to read and check the backlog
 
-- Find out what running Claude Code as `claude -p`, as claudio does, sends besides the plain API request: which system prompt, tools and per-turn reminders. Then compare it on our own tasks with leaner harnesses, like Freehand (https://github.com/microsoft/FreeHand), Pi and OpenCode, since the Freehand paper found a minimal harness beat Claude Code with Opus 5.5 at lower cost (`claude/research.md`)
+- Add a lean mode to claudio and switch to it, following the Freehand paper (https://arxiv.org/abs/2612.02442, `claude/research.md`), which found that a harness with a short prompt that describes the runtime and few tools beat Claude Code with Opus 5.5. Only Claude Code runs on the Claude subscription, so the mode keeps it and changes what claudio passes to `claude -p`, which today is only `--resume`, `--settings` and `--plugin-dir`:
+
+  | Freehand | Through `claude -p` |
+  | - | - |
+  | A prompt of about 200 words that describes the runtime and prescribes nothing | `--system-prompt-file`, which replaces Claude Code's prompt |
+  | One bash tool | `--tools` with the tools to keep, like `AskUserQuestion` for questions to the user, which the paper did not test |
+  | A transcript the model edits itself | None: Claude Code owns the context |
+  | A meter of context, tokens, cost and time after each turn | Maybe a hook that adds it, untested |
+
+  - Turn the mode on behind a switch, keep working as usual, and turn it off if the corrections the miner finds, or the tokens per session, get worse. Pick the mode at random per session, an n-of-1 trial, only if that comparison stays unclear
+  - Once the mode stays, revise the two notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, and searching it before adding an instruction
+
+- Research when an agent asking the user a question helps, and add a section to `claude/research.md`. Nothing there backs the `CLAUDE.md` line "When a request leaves room for more than one reading, ask before going ahead", and the Freehand paper says nothing about it, since its benchmarks run without a person. Start from Ambig-SWE (https://arxiv.org/abs/2502.13069), ClarEval (https://arxiv.org/abs/2603.00187) and CONTRA (https://arxiv.org/abs/2610.01769), which compares Claude Code and OpenHands. The findings also decide which tools a lean mode of claudio keeps, like `AskUserQuestion`
 
 - Decide whether `claude/install-bin` should keep installing the CLIs in `claude/clis`, or whether another way fits better, like a step each CLI describes for itself
 
