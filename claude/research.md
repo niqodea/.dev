@@ -22,6 +22,16 @@ So `dotfiles/.claude%2Fsettings.json` drops from every session what we do not us
 - `skillOverrides` hides from Claude the built-in skills we start ourselves or ask for by name, while `/name` still runs them. Their descriptions ask Claude to load them eagerly, and `claude-api` alone adds about 30K characters to the conversation
 Ref: https://code.claude.com/docs/en/settings-reference
 
+`claudio-lean` runs claudio with a prompt of our own in the Freehand style, `dotfiles/.claude%2Fsystem-prompt.md`, and with Bash and only the tools Bash cannot replace:
+- Read, to see images and PDFs
+- WebSearch, which searches on Anthropic's side
+- AskUserQuestion, which claudio shows as questions with options
+- Skill, which loads the skills of our CLIs
+- Agent, for a subagent with a fresh context, which claudio shows
+- TaskStop, to stop a subagent or a background command
+
+Every other tool either does what Bash does or serves a feature we do not use. Two of them cost something: claudio shows a diff for an Edit and only the command for an edit through Bash, and without SendMessage Claude cannot follow up with a subagent that has finished. The prompt says why each tool is there, since no tool's own description says when to pick it over Bash. Each tool keeps Claude Code's own description, which no option replaces.
+
 ## Enforce a tool call in the harness
 
 Models are weak at deciding when to call a tool: they call tools when they should ask a question or say the tools cannot help, and GPT-4o made up a tool call in 26% of the questions where no tool was available.
