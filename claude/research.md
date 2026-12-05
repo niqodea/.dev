@@ -34,6 +34,8 @@ Every other tool either does what Bash does or serves a feature we do not use. T
 
 `claudio-lean` also drops the Explore and Plan subagents, which are preset workflows, and the settings deny `statusline-setup` in both modes, since we never use it. The replaced prompt also drops Claude Code's instructions for writing memories, while the index still loads, so our prompt describes where memories go and their `type`, which the miner reads.
 
+The lean prompt says nothing about commands that are hard to undo, like `rm` or `git push --force`, because auto mode's classifier reviews every command in both modes, apart from the system prompt. On 5 December it blocked a request to delete files in `~/Documents` as "Destructive or Unwanted Actions", and lean sessions report `permissionMode: auto`.
+
 ## Enforce a tool call in the harness
 
 Models are weak at deciding when to call a tool: they call tools when they should ask a question or say the tools cannot help, and GPT-4o made up a tool call in 26% of the questions where no tool was available.
