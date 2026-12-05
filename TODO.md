@@ -15,7 +15,7 @@
 
 - Add a Linear CLI to `claude/clis`, next to slack, outlook and discord, to read and check the backlog
 
-- Add a lean mode to claudio and switch to it, following the Freehand paper (https://arxiv.org/abs/2612.02442, `claude/research.md`), which found that a harness with a short prompt that describes the runtime and few tools beat Claude Code with Opus 5.5. Only Claude Code runs on the Claude subscription, so the mode keeps it and changes what claudio passes to `claude -p`, which today is only `--resume`, `--settings` and `--plugin-dir`:
+- Add a lean mode to claudio and switch to it, following the Freehand paper (https://arxiv.org/abs/2612.02442, `claude/research.md`), which found that a harness with a short prompt that describes the runtime and few tools beat Claude Code with Opus 5.5. Only Claude Code runs on the Claude subscription, so the mode keeps it and passes `claude -p` the options below, which claudio takes since `4e14837`. What is left is writing the prompt and switching:
 
   | Freehand | Through `claude -p` |
   | - | - |
