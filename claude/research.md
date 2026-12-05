@@ -12,6 +12,10 @@ Across ten models, accuracy falls as the number of instructions rises, steadily 
 Measured on: ten models, newest o3-mini, DeepSeek-R1 and GPT-4o (2025).
 Ref: https://arxiv.org/abs/2509.21051
 
+A minimal harness, with one bash tool and a 200-word prompt that describes the runtime and prescribes nothing, beat Claude Code with Opus 5.5 on all five benchmarks, by 7 points on Terminal-Bench 4 at about 30% lower cost. Putting Codex's prescriptive prompt and its 22 tools into that harness cost 2.5 to 3.8 points and 53% to 68% more. That test changed the prompt and the tools together, so it does not isolate the prompt, and it says nothing about hooks. The gain reverses on weaker models: Claude Code beat the minimal harness by 6.7 points with Sonnet 5.5. The tasks end in an automatic checker, not a person, and the authors evaluate their own harness.
+Measured on: Claude Opus 5.5, GPT-6-astra and Gemini 4 Carbon, and the weaker Claude Sonnet 5.5, GPT-6 Sol and DeepSeek V4.1 Flash (2026).
+Ref: https://arxiv.org/abs/2612.02442
+
 ## Enforce a tool call in the harness
 
 Models are weak at deciding when to call a tool: they call tools when they should ask a question or say the tools cannot help, and GPT-4o made up a tool call in 26% of the questions where no tool was available.
@@ -69,6 +73,16 @@ Claude breaks lines of the system prompt too, so repeating one is unlikely to he
 - "For actions that are hard to reverse or outward-facing, confirm first", in 4 sessions
 
 Before adding an instruction, search the installed prompt for it with `strings ~/.local/share/claude/versions/<version> | grep '<phrase>'`, and for a behavior the prompt already asks for, prefer a hook or a permission rule.
+
+## Let a command block up to the cache lifetime
+
+A short fixed timeout on commands makes an agent poll. mini-swe-agent's 30-second limit cut off 38 of 63 Terminal-Bench 4 tasks, and it scored 3.4 points lower at 35% more cost than a bash-only loop where the model sets each command's timeout, from 1 second to 24 hours. mini-swe-agent also follows a six-step checklist, so the two causes are not separated.
+Measured on: GPT-6-astra (2026).
+Ref: https://arxiv.org/abs/2612.02442
+
+Claude Code stops a command after 2 minutes unless Claude sets a timeout, and after 10 minutes at most, so a longer job becomes a background run that Claude polls. `dotfiles/.claude%2Fsettings.json` raises the maximum, `BASH_MAX_TIMEOUT_MS`, to 1 hour, because that is the prompt cache's lifetime for the main conversation on a subscription within its plan's usage. Claude Code sends no request while a command blocks, so a command that outlasts the cache makes the next request write the whole context again, at twice the input price for a one-hour entry, while up to an hour blocking costs nothing extra. Subagents get a five-minute cache, and so does the main conversation once it draws on usage credits, so there a block past five minutes costs one such rewrite. A maximum above 2 hours would also become the time limit for background commands in unattended sessions. The default stays at 2 minutes, as in the paper's harness, since it applies only when Claude sets no timeout, and a longer one only makes a hung command block longer.
+Ref: https://code.claude.com/docs/en/prompt-caching
+Ref: https://code.claude.com/docs/en/env-vars
 
 ## Do not push thoroughness on newer models
 

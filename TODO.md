@@ -15,6 +15,8 @@
 
 - Add a Linear CLI to `claude/clis`, next to slack, outlook and discord, to read and check the backlog
 
+- Find out what running Claude Code as `claude -p`, as claudio does, sends besides the plain API request: which system prompt, tools and per-turn reminders. Then compare it on our own tasks with leaner harnesses, like Freehand (https://github.com/microsoft/FreeHand), Pi and OpenCode, since the Freehand paper found a minimal harness beat Claude Code with Opus 5.5 at lower cost (`claude/research.md`)
+
 - Decide whether `claude/install-bin` should keep installing the CLIs in `claude/clis`, or whether another way fits better, like a step each CLI describes for itself
 
 - Make a warning a field ,claude-approval itself highlights, once two or three CLIs need one, like the replies the slack CLI's `describe` shows when a thread got new ones after the request
