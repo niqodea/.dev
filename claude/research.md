@@ -103,9 +103,27 @@ Ref: https://proceedings.iclr.cc/paper_files/paper/2026/file/59f6421e64707225fdf
 
 ## Ask when a request could mean several things that need different changes
 
-A model rarely recovers from an early wrong assumption (see "Keep sessions short and answers lean"). On SWE-bench tasks with details removed, the agent solved 61.2% when one prompted agent decided whether to ask, and 69.4% when a separate checker agent made that call, against 70.8% with the full task. Every task lacked details, so the study measures whether asking helps, not when to skip asking. We use a prompt. The checker is the step up if questions go wrong, at the cost of an extra model call per turn and more harness code. While claudio runs Claude Code's default prompt, that prompt pulls the other way: subagents "pick the most likely interpretation", and auto mode discourages stopping to ask. Claude Code 2.1.331's `AskUserQuestion` description asks only for "a decision that is genuinely the user's to make", and lean mode keeps that description if it keeps the tool.
-Measured on: Claude Sonnet 4.5 in OpenHands, with GPT-5.1 playing the user (2026).
+Models almost never ask the user on their own, even when the task leaves out what they need. Told that they may ask, Claude models recovered up to 80% (Sonnet 3.5 and Haiku 3.5) and 89% (Sonnet 4) of the score they reached with the full task. How hard the prompt pushes changes how often they ask about tasks that were complete: from 0% to 36% for Sonnet 3.5, and 3% to 10% for Sonnet 4.
+Measured on: Claude Sonnet 4, Sonnet 3.5 and Haiku 3.5, DeepSeek-v2, Llama 3.1 70B and Qwen 3 Coder, on SWE-bench Verified in OpenHands (2025).
+Ref: https://arxiv.org/abs/2502.13069
+
+With the same model, Claude Code asked a question on 5% of complete tasks, against 32.5% for OpenHands, so Claude Code's own prompt and `AskUserQuestion` tool already keep unneeded questions rare.
+Measured on: Qwen3.8-27B in both harnesses (2026).
+Ref: https://arxiv.org/abs/2610.01769
+
+A question the user cannot answer costs more than it brings: removing the step that filtered those out dropped success from 36.8% to 24.4%, close to the 22.4% of not asking at all, because the useless answers crowd the agent's context.
+Measured on: Seed-OSS-36B in OpenHands, with GPT-5 as the user (2026).
+Ref: https://arxiv.org/abs/2604.14624
+
+Capping an agent at one to three questions cut the user's attention cost by 36% to 73% and kept 86% to 94% of the task reward. Telling agents to ask sparingly saved only about 16%, and only the hard cap controlled how often they asked. People judged a conversation tiring by how worthless its questions were, not by how long they were.
+Measured on: eight models, newest GPT-6-Astra, GPT-5.4 and Grok-4.6, on customer service and web research tasks (2026).
+Ref: https://arxiv.org/abs/2610.24411
+
+A separate agent that only decides whether to ask solved 69.4% of tasks, against 61.2% when the working agent decided by itself and 70.8% with the full task. Every task lacked details, so the study measures whether asking helps, not when to skip asking.
+Measured on: Claude Sonnet 4.5 in OpenHands, with GPT-5.1 as the user (2026).
 Ref: https://arxiv.org/abs/2603.26233
+
+So `CLAUDE.md` tells Claude to ask, but only when the code, history and docs leave the choice open and the readings need different changes, which rules out the questions the user cannot answer or that change nothing. We skip the two step-ups the studies measured, a separate agent that decides whether to ask and a hard cap that the harness counts, since each adds a model call or harness code for a problem we have not seen. While claudio runs Claude Code's default prompt, that prompt pulls the other way: subagents "pick the most likely interpretation", and auto mode discourages stopping to ask. A lean mode keeps `AskUserQuestion`, whose description in Claude Code 2.1.331 asks only for "a decision that is genuinely the user's to make".
 
 ## Keep the visible answer short and the reasoning in thinking
 

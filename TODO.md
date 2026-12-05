@@ -25,9 +25,7 @@
   | A meter of context, tokens, cost and time after each turn | Maybe a hook that adds it, untested |
 
   - Turn the mode on behind a switch, keep working as usual, and turn it off if the corrections the miner finds, or the tokens per session, get worse. Pick the mode at random per session, an n-of-1 trial, only if that comparison stays unclear
-  - Once the mode stays, revise the two notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, and searching it before adding an instruction
-
-- Research when an agent asking the user a question helps, and add a section to `claude/research.md`. Nothing there backs the `CLAUDE.md` line "When a request leaves room for more than one reading, ask before going ahead", and the Freehand paper says nothing about it, since its benchmarks run without a person. Start from Ambig-SWE (https://arxiv.org/abs/2502.13069), ClarEval (https://arxiv.org/abs/2603.00187) and CONTRA (https://arxiv.org/abs/2610.01769), which compares Claude Code and OpenHands. The findings also decide which tools a lean mode of claudio keeps, like `AskUserQuestion`
+  - Once the mode stays, revise the three notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, searching it before adding an instruction, and that it discourages asking the user
 
 - Decide whether `claude/install-bin` should keep installing the CLIs in `claude/clis`, or whether another way fits better, like a step each CLI describes for itself
 
