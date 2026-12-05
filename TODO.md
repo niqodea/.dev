@@ -15,7 +15,7 @@
 
 - Add a Linear CLI to `claude/clis`, next to slack, outlook and discord, to read and check the backlog
 
-- Add a lean mode to claudio and switch to it, following the Freehand paper (https://arxiv.org/abs/2612.02442, `claude/research.md`), which found that a harness with a short prompt that describes the runtime and few tools beat Claude Code with Opus 5.5. Only Claude Code runs on the Claude subscription, so the mode keeps it and passes `claude -p` the options below, which claudio takes since `4e14837`. `claudio-lean` passes them with our prompt, and `claude/research.md` says why each tool stays. What is left is switching:
+- Add a lean mode to claudio and switch to it, following the Freehand paper (https://arxiv.org/abs/2612.02442, `claude/research.md`), which found that a harness with a short prompt that describes the runtime and few tools beat Claude Code with Opus 5.5. Only Claude Code runs on the Claude subscription, so the mode keeps it and passes `claude -p` the options below, which claudio takes since `4e14837`. `claudio-lean` passes them with our prompt, and `claude/research.md` says why each tool stays. What is left is comparing the two:
 
   | Freehand | Through `claude -p` |
   | - | - |
@@ -24,7 +24,7 @@
   | A transcript the model edits itself | None: Claude Code owns the context |
   | A meter of context, tokens, cost and time after each turn | Maybe a hook that adds it, untested |
 
-  - Turn the mode on by starting `claudio-lean`, keep working as usual, and turn it off if the corrections the miner finds, or the tokens per session, get worse. Pick the mode at random per session, an n-of-1 trial, only if that comparison stays unclear
+  - M-; starts `claudio-ab`, which picks `claudio` or `claudio-lean` at random per session, an n-of-1 trial. After a few weeks, have the miner compare the corrections and the tokens per session of the two, telling them apart by the lean prompt in each transcript, and keep the better one
   - If the mode stays, try trimming Bash's description with tweakcc (https://github.com/Piebald-AI/tweakcc), which patches the tool descriptions in Claude Code's native binary and could patch claudio's pinned copy. Claude Code has no option for it, and our own bash tool through MCP would lose the permission rules per command, the background commands with their notifications, and claudio's rendering of Bash calls
   - Once the mode stays, revise the three notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, searching it before adding an instruction, and that it discourages asking the user
 

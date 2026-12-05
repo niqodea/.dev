@@ -1,0 +1,8 @@
+#!/bin/sh
+
+# Claude Code records the system prompt in the session's transcript, so the miner tells the two apart without a log
+# od reads the coin from /dev/urandom, since dash, Debian's sh, has no $RANDOM
+if [ $(($(od -An -N1 -tu1 /dev/urandom) % 2)) -eq 0 ]; then
+    exec claudio "$@"
+fi
+exec claudio-lean "$@"
