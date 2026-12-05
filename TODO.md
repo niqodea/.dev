@@ -61,6 +61,7 @@
 ### Before going public
 
 - Review claudio's commits from `3969e90` to `a6b83bb` with a critical eye and a fresh mind, and remove the complexity they added. Here they are the submodule bumps from `bb6dda4` to `95b624e`, and together they add about 2,500 lines to 17 files. They grew from queueing messages with Ctrl+Q into a chain of fixes, each found while fixing the one before: a stop's queued messages come back to the box in key order, and claudio shows what Claude Code reports instead of what it predicts. Each fix also brought contract checks and changes to `fake-claude`. Ask of each part whether a simpler design does without it
+  - claudio `1615be8`, on `main` since 4 December, already cut send now and the wait for the moves' answers
 
 - Keep the TODO on bare mode in claudio's `src/claude_code.rs` in view: Claude Code's docs say `--bare` will become the default for `-p`, and bare mode ignores the subscription login, so the release that does it needs claudio to turn it back off
 
