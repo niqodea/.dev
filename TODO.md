@@ -29,6 +29,7 @@
   - Once the mode stays, revise the three notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, searching it before adding an instruction, and that it discourages asking the user
 
 - Decide whether to keep Claude Code's memories or drop them and rely only on explicit instructions. For now Claude writes memories without our review, they load as context in every session of their project, and the miner reads the feedback ones as evidence for rule proposals. Dropping them is `autoMemoryEnabled: false`, and the miner then finds the same corrections in the transcripts alone. Both load as context and neither is enforced (https://code.claude.com/docs/en/memory), so the question is whether unreviewed notes help more than they drift
+  - First find out what the community thinks of memories and whether and how people use them: who keeps them on, who turns them off and why, and who promotes them into `CLAUDE.md`, with any measurement over opinion
 
 - Decide whether `claude/install-bin` should keep installing the CLIs in `claude/clis`, or whether another way fits better, like a step each CLI describes for itself
 
