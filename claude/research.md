@@ -101,6 +101,12 @@ Across 15 models, accuracy fell by about 39% on average when the same task was s
 Measured on: 15 models, newest o3, Gemini 2.5 Pro, Claude 3.7 Sonnet, GPT-4.1 and DeepSeek-R1 (2025).
 Ref: https://proceedings.iclr.cc/paper_files/paper/2026/file/59f6421e64707225fdf5b28840679a07-Paper-Conference.pdf
 
+## Ask when a request could mean several things that need different changes
+
+A model rarely recovers from an early wrong assumption (see "Keep sessions short and answers lean"). On SWE-bench tasks with details removed, the agent solved 61.2% when one prompted agent decided whether to ask, and 69.4% when a separate checker agent made that call, against 70.8% with the full task. Every task lacked details, so the study measures whether asking helps, not when to skip asking. We use a prompt. The checker is the step up if questions go wrong, at the cost of an extra model call per turn and more harness code. While claudio runs Claude Code's default prompt, that prompt pulls the other way: subagents "pick the most likely interpretation", and auto mode discourages stopping to ask. Claude Code 2.1.331's `AskUserQuestion` description asks only for "a decision that is genuinely the user's to make", and lean mode keeps that description if it keeps the tool.
+Measured on: Claude Sonnet 4.5 in OpenHands, with GPT-5.1 playing the user (2026).
+Ref: https://arxiv.org/abs/2603.26233
+
 ## Keep the visible answer short and the reasoning in thinking
 
 In models without hidden thinking, the answer holds the reasoning, so shortening the answer shortens the reasoning too. Even then, asking for concise reasoning made answers about 49% shorter with little loss of accuracy, except math on GPT-3.5, which lost 28%, and a prompt that asks for terse drafts matched full step-by-step accuracy with as little as 8% of the tokens. With hidden thinking, the answer can be short while the reasoning stays whole. No study measures that case directly.
