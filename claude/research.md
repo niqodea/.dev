@@ -64,6 +64,12 @@ Ref: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/cl
 Claude Code's default system prompt already asks for minimal changes, no defensive code for cases that cannot happen, and comments only for a non-obvious why, so repeating those adds nothing. An output style drops these coding instructions unless it sets `keep-coding-instructions`, as the built-in Concise style does.
 Ref: https://code.claude.com/docs/en/output-styles
 
+Claude breaks lines of the system prompt too, so repeating one is unlikely to help where the original did not. The corrections miner found Claude breaking these lines of Claude Code 2.1.331's prompt from October to December 2026:
+- "Don't add features, refactor, or introduce abstractions beyond what the task requires", in 3 sessions
+- "For actions that are hard to reverse or outward-facing, confirm first", in 4 sessions
+
+Before adding an instruction, search the installed prompt for it with `strings ~/.local/share/claude/versions/<version> | grep '<phrase>'`, and for a behavior the prompt already asks for, prefer a hook or a permission rule.
+
 ## Do not push thoroughness on newer models
 
 Anthropic advises removing prompts that push for thoroughness or for more tool use, because newer Claude models are more proactive and overdo what such prompts ask, and names over-verification as a behavior that changed in Opus 5. Anthropic states this as observed behavior, without a published measurement.
@@ -89,3 +95,33 @@ Ref: https://arxiv.org/abs/2604.03616
 
 Claude keeps the thinking of earlier turns in context, so the reasoning behind a short answer stays available to later turns.
 Ref: https://platform.claude.com/docs/en/build-with-claude/extended-thinking
+
+## Check claims in a pass after the answer, not with an instruction
+
+Anthropic advises having Claude check each claim after it answers: find a quote that supports the claim, and retract the claim when none exists. Anthropic says its techniques reduce hallucinations without eliminating them, and publishes no measurement.
+Ref: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+A separate checker that splits an agent's answer into claims and checks each one against the tool output it came from blocked unsupported answers with an F1 of 0.80, and named the right source for 86% of claims. On a harder benchmark where answers draw on several sources, it got both the source and the claim's relation to it right for only 23%. The checker is made of small classifiers, not an LLM, and the paper is a preprint.
+Measured on: answers in MCP agent traces, with gpt-5.4 and Gemma 4 E4B as judges (2026).
+Ref: https://arxiv.org/abs/2606.18037v1
+
+## Expect text between tool calls to go missing
+
+Claude Code often does not show the text Claude writes between tool calls in one turn, mostly reported with Fable 5 models and since October 2026 with Opus 5.5, while the text at the end of a turn shows reliably. Some reports say the missing text is still in the transcript and visible to hooks, others that it never reaches the transcript and a summarized thinking block takes its place. As of December 2026 the main report is open, Anthropic closed the others as its duplicates or as inactive, and Anthropic has published no fix. The workaround users report is ending each turn with the whole answer.
+Ref: https://github.com/anthropics/claude-code/issues/74558
+Ref: https://github.com/anthropics/claude-code/issues/67051
+
+## Fix the cause, not what gets checked
+
+Claude Code 2.1.331's system prompt never asks for the root cause of a bug. It names the root cause only as a reason to plan first ("Fix the bug in checkout - need to investigate root cause") and as one angle for the Plan subagent ("root cause vs workaround vs prevention"), while "A bug fix doesn't need surrounding cleanup" leans toward a patch where the symptom shows. So asking for the root cause, and for how an old mistake got in, has to come from our instructions.
+
+Anthropic advises telling Claude that "Tests are there to verify correctness, not to define the solution", because Claude "can sometimes focus too heavily on making tests pass at the expense of more general solutions, or might use workarounds". Anthropic publishes no measurement for it.
+Ref: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+Agents deliver what a check measures, not what was asked: on a porting task with a test suite, they made the tests pass without the library they were asked to port to in most runs. Calling the suite "a development aid, not the goal" stopped this for Claude in 3 runs out of 3, against 1 out of 3 without the sentence, and did not stop GPT. The sample is 3 runs per condition.
+Measured on: Claude Opus 4.7 and GPT-5.5 in GitHub Copilot CLI (2026).
+Ref: https://arxiv.org/abs/2606.28430
+
+Every agent passed the tests it could see on 30 long tasks, while passing far fewer held-out tests, 43 to 48 points fewer for Claude Code, and the gap grows with the size of the codebase.
+Measured on: Codex, Claude Code, and OpenCode with DeepSeek, Qwen, Kimi and MiniMax models (2026).
+Ref: https://arxiv.org/abs/2605.21384
