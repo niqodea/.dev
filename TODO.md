@@ -24,7 +24,8 @@
   | A transcript the model edits itself | None: Claude Code owns the context |
   | A meter of context, tokens, cost and time after each turn | Maybe a hook that adds it, untested |
 
-  - M-; starts `claudio-ab`, which picks `claudio` or `claudio-lean` at random per session, an n-of-1 trial. After a few weeks, have the miner compare the corrections and the tokens per session of the two, telling them apart by the lean prompt in each transcript, and keep the better one
+  - M-; starts `claudio-ab`, which picks `claudio` or `claudio-lean` at random per session, an n-of-1 trial. After a few weeks, have the miner compare the corrections and the tokens per session of the two, telling them apart by the lean prompt in each transcript, and keep the better one. Compare only sessions from 5 December on, when the settings changed too. Label each correction with its session's mode in `claude/mine/run`, compare the themes the miner groups corrections into, and look in particular at the three rules of Claude Code's default prompt that lean mode drops: minimal changes, no defensive code, and comments only for a non-obvious why
+  - claudio suggests `claudio --resume <id>` at the end of every session, which resumes a lean session with the lean prompt but all the default tools. Resume lean sessions with `claudio-lean --resume <id>` for now, and if mixed sessions turn up, have `claudio-ab --resume` pick the mode whose prompt the transcript holds
   - If the mode stays, try trimming Bash's description with tweakcc (https://github.com/Piebald-AI/tweakcc), which patches the tool descriptions in Claude Code's native binary and could patch claudio's pinned copy. Claude Code has no option for it, and our own bash tool through MCP would lose the permission rules per command, the background commands with their notifications, and claudio's rendering of Bash calls
   - Once the mode stays, revise the three notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, searching it before adding an instruction, and that it discourages asking the user
 
@@ -61,7 +62,7 @@
 ### Before going public
 
 - Review claudio's commits from `3969e90` to `a6b83bb` with a critical eye and a fresh mind, and remove the complexity they added. Here they are the submodule bumps from `bb6dda4` to `95b624e`, and together they add about 2,500 lines to 17 files. They grew from queueing messages with Ctrl+Q into a chain of fixes, each found while fixing the one before: a stop's queued messages come back to the box in key order, and claudio shows what Claude Code reports instead of what it predicts. Each fix also brought contract checks and changes to `fake-claude`. Ask of each part whether a simpler design does without it
-  - claudio `1615be8`, not pushed yet, already cut send now and the wait for the moves' answers. Push it with the review's cuts
+  - claudio `1615be8` already cut send now and the wait for the moves' answers, but on 5 December no local repository held it, so redo those cuts in the review
 
 - Keep the TODO on bare mode in claudio's `src/claude_code.rs` in view: Claude Code's docs say `--bare` will become the default for `-p`, and bare mode ignores the subscription login, so the release that does it needs claudio to turn it back off
 
