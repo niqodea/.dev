@@ -1,4 +1,5 @@
 #!/bin/sh
 
 # claude/research.md says why these tools stay, where it names claudio-lean
-exec claudio --tools Bash,Read,WebSearch,AskUserQuestion,Skill,Agent,TaskStop --system-prompt-file "$HOME/.claude/system-prompt.md" "$@"
+# Explore and Plan are preset workflows, which a Freehand-style prompt leaves to Claude
+CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS=1 exec claudio --tools Bash,Read,WebSearch,AskUserQuestion,Skill,Agent,TaskStop --system-prompt-file "$HOME/.claude/system-prompt.md" "$@"

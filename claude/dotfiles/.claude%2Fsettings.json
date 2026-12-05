@@ -6,7 +6,8 @@
     "pr": ""
   },
   "permissions": {
-    "defaultMode": "auto"
+    "defaultMode": "auto",
+    "deny": ["Agent(statusline-setup)"]
   },
   "outputStyle": "Concise",
   "env": {

@@ -32,6 +32,8 @@ Ref: https://code.claude.com/docs/en/settings-reference
 
 Every other tool either does what Bash does or serves a feature we do not use. Two of them cost something: claudio shows a diff for an Edit and only the command for an edit through Bash, and without SendMessage Claude cannot follow up with a subagent that has finished. The prompt says why each tool is there, since no tool's own description says when to pick it over Bash. Each tool keeps Claude Code's own description, which no option replaces.
 
+`claudio-lean` also drops the Explore and Plan subagents, which are preset workflows, and the settings deny `statusline-setup` in both modes, since we never use it. The replaced prompt also drops Claude Code's instructions for writing memories, while the index still loads, so our prompt describes where memories go and their `type`, which the miner reads.
+
 ## Enforce a tool call in the harness
 
 Models are weak at deciding when to call a tool: they call tools when they should ask a question or say the tools cannot help, and GPT-4o made up a tool call in 26% of the questions where no tool was available.
