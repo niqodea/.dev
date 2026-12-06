@@ -15,6 +15,8 @@
 
 - Add a Linear CLI to `claude/clis`, next to slack, outlook and discord, to read and check the backlog
 
+- Add `--json` to the reading commands of slack, discord and outlook in `claude/clis`, printing the API's response as it came, so Claude can see what the text formatters leave out. Today discord keeps only the title and description of a bot's embeds, slack drops attachments other than shared messages, the calendar shows no attendees, description or meeting link, and outlook's text version of a body may drop link URLs. The text stays the default, since it costs less context. Writes keep their fixed commands, since the person approving a change reads it through `describe`, which could not explain every field of a raw request
+
 - Add a lean mode to claudio and switch to it, following the Freehand paper (https://arxiv.org/abs/2612.02442, `claude/research.md`), which found that a harness with a short prompt that describes the runtime and few tools beat Claude Code with Opus 5.5. Only Claude Code runs on the Claude subscription, so the mode keeps it and passes `claude -p` the options below, which claudio takes since `4e14837`. `claudio-lean` passes them with our prompt, and `claude/research.md` says why each tool stays. What is left is comparing the two:
 
   | Freehand | Through `claude -p` |
