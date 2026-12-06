@@ -78,8 +78,7 @@
   - If lean mode stays, try trimming Bash's description with tweakcc (https://github.com/Piebald-AI/tweakcc), which patches tool descriptions in Claude Code's binary and could patch claudio's pinned copy. Our own bash tool through MCP would lose the per-command permission rules, background commands with their notifications, and claudio's rendering of Bash calls.
   - If lean mode stays, revise the three notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, searching it before adding an instruction, and that it discourages asking the user.
 
-- Decide whether to keep Claude Code's memories or drop them (`autoMemoryEnabled: false`) and rely only on explicit instructions. Claude writes memories without review, and they load in every session of their project. The miner reads the feedback memories as evidence for rule proposals, but finds the same corrections in the transcripts.
-  - Leaning toward: keep only the memories that are rules, drop the ones on project state, and search past sessions with a ready-made tool over the transcripts, like clio (https://github.com/linhn0617/clio) or claude-session-search (https://pypi.org/project/claude-session-search/). "The bitter lesson for agent memory" (https://hatchery.build/blog/the-bitter-lesson-for-agent-memory) found that search over raw logs matches memory systems that extract facts.
+- Search past sessions with a ready-made tool over the transcripts, now that memories are off, like clio (https://github.com/linhn0617/clio) or claude-session-search (https://pypi.org/project/claude-session-search/). Try both on our transcripts and pick one.
 
 - Give each Claude loop its own interval in a file next to its body, like `claude/loop/bodies/inbox.interval`, once a second loop needs a pace other than 30 minutes. Today the interval sits inside `CLAUDE_LOOP_COMMAND`, so it applies to every loop. After the change, the variable names only the program, like `claudio`, and `,claude-loop` adds `"/loop <interval>"`.
 
@@ -118,7 +117,7 @@
 
 - Send upstream the fork's commit "Do not unzoom to add or remove a pane that floats over the zoomed pane" (`2f17d066` on branch `niqodea` of `tmux/submodules/tmux`), with its regression test `regress/modal-pane-zoom-keeps-size.sh`. Today a modal pane opened or closed over a zoomed pane resizes the zoomed pane there and back, which moves copy mode in its history. Cherry-pick it onto a branch from upstream master without the OSC 2029 commits, and use the commit's body as the PR's description. Drop it instead if upstream merges GitHub issue 5668, which replaces window-wide zoom with per-pane zoom.
 
-- Stop `install-dotfiles` from moving a submodule that is already checked out. Its `git submodule update --init` checks out the commit `dev` records, so a submodule commit made before the bump in `dev`, like one in claudio, ends up detached. Only a submodule that is not checked out yet needs the update. Then delete the memory `install-dotfiles-resets-submodules` in `~/.claude/projects/-Users-nicodea-personal/memory`.
+- Stop `install-dotfiles` from moving a submodule that is already checked out. Its `git submodule update --init` checks out the commit `dev` records, so a submodule commit made before the bump in `dev`, like one in claudio, ends up detached. Only a submodule that is not checked out yet needs the update. This detached a claudio commit on 2026-12-05.
 
 ## Machine
 

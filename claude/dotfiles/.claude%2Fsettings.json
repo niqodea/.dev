@@ -19,6 +19,7 @@
   "syncClaudeAiPlugins": false,
   "cleanupPeriodDays": 36500,
   "includeGitInstructions": false,
+  "autoMemoryEnabled": false,
   "skillOverrides": {
     "claude-api": "user-invocable-only",
     "dataviz": "user-invocable-only",
