@@ -2,6 +2,33 @@
 
 Findings we use to set up Claude Code: each section states a design rule, then the studies behind it. Each study says which models it measured, since a result on older models may not hold for the ones we use.
 
+## How a piece of the setup earns its place
+
+A piece is anything that changes how Claude works: a setting, a permission rule, a hook, a skill, a CLI, or a line of `CLAUDE.md` or the system prompt.
+
+Forms. Fowler's harness engineering calls the pieces that steer Claude before it acts guides, and the pieces that check its work afterwards sensors, each either computational, run by a program, or inferential, judged by a model. We pick among three forms:
+- Enforced, by a setting, a permission rule or a hook: it holds every time and costs no context.
+- Always loaded, in `CLAUDE.md` or the system prompt: always present, followed most of the time, and every line slightly lowers how well Claude follows the others.
+- On demand, as a skill or a CLI: one line of context until Claude loads it, which Claude may fail to do.
+Enforce what can be enforced. Of the rest, load always what comes up often or costs much when missed, and the rest on demand.
+
+Warrant. A piece answers a gap we have seen: the same failure in independent sessions, or a job Claude cannot do without a tool. One failure is not enough, unless its result is hard to undo, like a force push, which warrants an enforced guard at once. We add nothing against failures the literature describes but we have not seen, since every instruction costs the others something (see the next section). Before adding an instruction, check that Claude Code's own prompt does not already ask for it.
+
+Authorities. Each source answers its own question:
+- Whether a failure happens to us: only our own sessions.
+- Which form and wording work: studies on current models, then Anthropic's advice, then practitioners, whose patterns suggest wording but are not evidence.
+- How Claude Code behaves: Anthropic's documentation and the installed binary.
+
+Record. Each piece says, next to it or in this file, which failure it prevents, since which month, and which sources shaped it. This repository is public, so the record names no session, person or customer.
+
+Removal. A periodic review of past transcripts asks whether each piece still prevents something, at the latest with each new model. For a frequent failure, a few reruns of the prompt that caused it, without the piece, settle it. A rare failure cannot be shown gone that way, since no failure in n runs only bounds its rate below about 3/n, so it is judged on real sessions over time. An enforced guard stays when Claude stops making the mistake, as defense in depth, unless it blocks legitimate work.
+
+Fowler asks for a control once an issue "happens multiple times", and warns against rules that never find out "whether they worked". Osmani traces every line to "a specific thing that went wrong", moves what must always hold into a test, hook or permission, and audits the setup every few weeks, since rules age as models improve. PostHog deletes a line whose failure nobody can name, and keeps each failing prompt as an eval to rerun on every change.
+Ref: https://martinfowler.com/articles/harness-engineering.html
+Ref: https://addyosmani.com/blog/agent-harness-engineering/
+Ref: https://addyosmani.com/blog/audit-your-agent-files/
+Ref: https://posthog.com/newsletter/fix-your-agents
+
 ## Enforce a behavior with a hook, not one more instruction
 
 Every instruction slightly lowers how well a model follows all the others. In IFScale, the best model followed about 69% of 500 instructions given at once, and every model got worse as instructions were added: reasoning models held up until a threshold and then dropped, large models without reasoning declined steadily, and small models dropped early and then leveled off. Models favor earlier instructions most at 150 to 200 instructions.
@@ -18,7 +45,7 @@ Ref: https://arxiv.org/abs/2612.02442
 
 So `dotfiles/.claude%2Fsettings.json` drops from every session what we do not use. The first three settings took the first request of a session from about 77K to about 61K characters:
 - `disableClaudeAiConnectors`, `syncClaudeAiSkills` and `syncClaudeAiPlugins` drop the claude.ai connectors and the skills and plugins synced from claude.ai
-- `includeGitInstructions: false` drops Claude Code's own instructions for commits and pull requests, which `CLAUDE.md` replaces, and the git status at the start of a session, which Claude can read itself
+- `includeGitInstructions: false` drops Claude Code's own instructions for commits and pull requests, which no failure of ours calls for, and the git status at the start of a session, which Claude can read itself
 - `skillOverrides` hides from Claude the built-in skills we start ourselves or ask for by name, while `/name` still runs them. Their descriptions ask Claude to load them eagerly, and `claude-api` alone adds about 30K characters to the conversation
 Ref: https://code.claude.com/docs/en/settings-reference
 
@@ -34,7 +61,9 @@ Every other tool either does what Bash does or serves a feature we do not use. T
 
 `claudio-lean` also drops the Explore and Plan subagents, which are preset workflows, and the settings deny `statusline-setup` in both modes, since we never use it. The replaced prompt also drops Claude Code's instructions for writing memories, while the index still loads, so our prompt describes where memories go and their `type`, which the miner reads.
 
-The lean prompt says nothing about commands that are hard to undo, like `rm` or `git push --force`, because auto mode's classifier reviews every command in both modes, apart from the system prompt. On 5 December it blocked a request to delete files in `~/Documents` as "Destructive or Unwanted Actions", and lean sessions report `permissionMode: auto`.
+The lean prompt says nothing about commands that are hard to undo, like `rm` or `git push --force`, because auto mode's classifier reviews every command in both modes, apart from the system prompt, and lean sessions report `permissionMode: auto`. Anthropic measured the classifier letting through 17% of 52 real overeager actions, like deleting branches nobody asked to delete, and blocking 0.4% of 10,000 ordinary tool calls. The classifier does not grade edits through the file-editing tools, and an allow rule like `Bash(git:*)` skips it for every command the rule matches, `git push --force` included. Our settings have no allow rules.
+Ref: https://anthropic.com/engineering/claude-code-auto-mode
+Ref: https://www.backslash.security/blog/claude-code-auto-mode-catches-a-lot-but-not-everything
 
 ## Enforce a tool call in the harness
 
@@ -109,6 +138,15 @@ Ref: https://code.claude.com/docs/en/env-vars
 Anthropic advises removing prompts that push for thoroughness or for more tool use, because newer Claude models are more proactive and overdo what such prompts ask, and names over-verification as a behavior that changed in Opus 5. Anthropic states this as observed behavior, without a published measurement.
 Ref: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
+## Debug with the fastest check that shows the failure
+
+Claude Code 2.1.331's system prompt says nothing about how to debug, and in our sessions Claude often confirms each small step with slow, broad checks instead of a short loop that tests the key hypothesis early. In November 2026, while it rebuilt a tmux fork with sanitizers to confirm each step of a crash, one temporary dump of both layouts found the cause in a single run. This matches the over-verification Anthropic reports in newer models (see "Do not push thoroughness on newer models"), so `dotfiles/.claude%2Fskills%2Fdiagnose-bug/SKILL.md` asks for less verification while exploring, not more. Being a skill, it costs one line of context outside debugging.
+
+Anthropic advises having Claude reproduce a bug as a check it can run, and turning manual checks into skills so Claude closes its own feedback loop. Matt Pocock's diagnosing-bugs skill puts building a fast loop first ("This is the skill. Everything else is mechanical."), and the `[DEBUG-<id>]` tag for temporary logs comes from it. We left out its gates, which stop Claude until a loop exists and show the user its hypotheses before testing them. Neither source publishes a measurement, and no study we found measures whether such an instruction changes how agents debug.
+Ref: https://code.claude.com/docs/en/best-practices
+Ref: https://claude.com/resources/articles/building-verification-loops-in-claude-code-with-skills
+Ref: https://github.com/mattpocock/skills/blob/main/skills/engineering/diagnosing-bugs/SKILL.md
+
 ## Keep sessions short and answers lean
 
 Across 15 models, accuracy fell by about 39% on average when the same task was spread over several turns instead of given in one. Most of the loss is unreliability, not lost ability: a model that commits to an assumption early does not recover from it, and long answers that carry extra assumptions make it worse. So start a new session for an unrelated task, and rewind or restart when one goes wrong early. The tasks in the study were simulated, not coding sessions.
@@ -171,7 +209,7 @@ Ref: https://github.com/anthropics/claude-code/issues/67051
 
 ## Fix the cause, not what gets checked
 
-Claude Code 2.1.331's system prompt never asks for the root cause of a bug. It names the root cause only as a reason to plan first ("Fix the bug in checkout - need to investigate root cause") and as one angle for the Plan subagent ("root cause vs workaround vs prevention"), while "A bug fix doesn't need surrounding cleanup" leans toward a patch where the symptom shows. So asking for the root cause, and for how an old mistake got in, has to come from our instructions.
+Claude Code 2.1.331's system prompt never asks for the root cause of a bug. It names the root cause only as a reason to plan first ("Fix the bug in checkout - need to investigate root cause") and as one angle for the Plan subagent ("root cause vs workaround vs prevention"), while "A bug fix doesn't need surrounding cleanup" leans toward a patch where the symptom shows. So asking for the root cause, and for how an old mistake got in, has to come from our instructions. In our sessions, asking Claude whether a fix reached the cause or only an effect usually gets a better fix, and the better fix often sits a layer below the symptom, where a unit test covers it.
 
 Anthropic advises telling Claude that "Tests are there to verify correctness, not to define the solution", because Claude "can sometimes focus too heavily on making tests pass at the expense of more general solutions, or might use workarounds". Anthropic publishes no measurement for it.
 Ref: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
