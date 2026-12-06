@@ -19,6 +19,12 @@ Authorities. Each source answers its own question:
 - Which form and wording work: studies on current models, then Anthropic's advice, then practitioners, whose patterns suggest wording but are not evidence.
 - How Claude Code behaves: Anthropic's documentation and the installed binary.
 
+Test. To choose between options, including adding nothing, replay questions from past sessions whose answers a record outside them confirms, like git, and grade each option's answers against those keys, with a fresh agent per question and option. Anthropic advises 20 to 50 tasks drawn from real failures, a reference answer for each, a clean environment per trial, several trials since runs vary, reading the transcripts, and an agent close to the one in production.
+Ref: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+
+A weaker model can stand in for ours in one direction: what does not help it is unlikely to help ours, since in the Freehand study the structure that helped Sonnet 5.5 cost Opus 5.5. What helps it may still hinder ours, and ours may fail in ways it does not.
+Ref: https://arxiv.org/abs/2612.02442
+
 Record. Each piece says, next to it or in this file, which failure it prevents, since which month, and which sources shaped it. This repository is public, so the record names no session, person or customer.
 
 Removal. A periodic review of past transcripts asks whether each piece still prevents something, at the latest with each new model. For a frequent failure, a few reruns of the prompt that caused it, without the piece, settle it. A rare failure cannot be shown gone that way, since no failure in n runs only bounds its rate below about 3/n, so it is judged on real sessions over time. An enforced guard stays when Claude stops making the mistake, as defense in depth, unless it blocks legitimate work.
@@ -59,7 +65,7 @@ Ref: https://code.claude.com/docs/en/settings-reference
 
 Every other tool either does what Bash does or serves a feature we do not use. Two of them cost something: claudio shows a diff for an Edit and only the command for an edit through Bash, and without SendMessage Claude cannot follow up with a subagent that has finished. The prompt says why each tool is there, since no tool's own description says when to pick it over Bash. Each tool keeps Claude Code's own description, which no option replaces.
 
-`claudio-lean` also drops the Explore and Plan subagents, which are preset workflows, and the settings deny `statusline-setup` in both modes, since we never use it. The settings turn off Claude Code's memories (`autoMemoryEnabled: false`) in both modes: Claude wrote them without review and they loaded in every session of their project, while the transcripts hold the same corrections, and search over raw logs matches memory systems that extract facts (https://hatchery.build/blog/the-bitter-lesson-for-agent-memory).
+`claudio-lean` also drops the Explore and Plan subagents, which are preset workflows, and the settings deny `statusline-setup` in both modes, since we never use it. The settings turn off Claude Code's memories (`autoMemoryEnabled: false`) in both modes: Claude wrote them without review and they loaded in every session of their project, while the transcripts hold the same corrections (see "Search past sessions in the raw transcripts").
 
 The lean prompt says nothing about commands that are hard to undo, like `rm` or `git push --force`, because auto mode's classifier reviews every command in both modes, apart from the system prompt, and lean sessions report `permissionMode: auto`. Anthropic measured the classifier letting through 17% of 52 real overeager actions, like deleting branches nobody asked to delete, and blocking 0.4% of 10,000 ordinary tool calls. The classifier does not grade edits through the file-editing tools, and an allow rule like `Bash(git:*)` skips it for every command the rule matches, `git push --force` included. Our settings have no allow rules.
 Ref: https://anthropic.com/engineering/claude-code-auto-mode
@@ -132,6 +138,19 @@ Ref: https://arxiv.org/abs/2612.02442
 Claude Code stops a command after 2 minutes unless Claude sets a timeout, and after 10 minutes at most, so a longer job becomes a background run that Claude polls. `dotfiles/.claude%2Fsettings.json` raises the maximum, `BASH_MAX_TIMEOUT_MS`, to 1 hour, because that is the prompt cache's lifetime for the main conversation on a subscription within its plan's usage. Claude Code sends no request while a command blocks, so a command that outlasts the cache makes the next request write the whole context again, at twice the input price for a one-hour entry, while up to an hour blocking costs nothing extra. Subagents get a five-minute cache, and so does the main conversation once it draws on usage credits, so there a block past five minutes costs one such rewrite. A maximum above 2 hours would also become the time limit for background commands in unattended sessions. The default stays at 2 minutes, as in the paper's harness, since it applies only when Claude sets no timeout, and a longer one only makes a hung command block longer.
 Ref: https://code.claude.com/docs/en/prompt-caching
 Ref: https://code.claude.com/docs/en/env-vars
+
+## Search past sessions in the raw transcripts
+
+With memories off, the transcripts in `~/.claude/projects` are the only record of past sessions. Claude searches them with rg and jq, and no index or instruction is added until a session shows it failing to find something there. `cleanupPeriodDays` keeps them for 100 years instead of the default 30 days.
+
+Anthropic describes Claude Code finding context "just-in-time" with glob and grep, "bypassing the issues of stale indexing", at the cost that "runtime exploration is slower than retrieving pre-computed data". "The bitter lesson for agent memory" found search over raw logs as good as memory systems that extract facts.
+Ref: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+Ref: https://hatchery.build/blog/the-bitter-lesson-for-agent-memory
+
+We tested this as described under "Test", on 11 questions, against two indexes of the transcripts, clio and claude-session-search. All three methods answered 10 of them alike: 7 correctly, and 3 whose answer the transcripts lack by saying so, with no invented answer. On the 11th, only raw search found the answer, in a `tool-results/*.txt` file where Claude Code saves long tool output and neither index reads. The indexes gave up sooner on questions with no answer, after 1 to 3 minutes instead of 4 to 7. Testing on Sonnet suffices here: an index that does not help Sonnet is unlikely to help Opus, and the unread file stays unread for any model.
+Measured on: Claude Sonnet 5.5, one run per question and method, December 2026.
+Ref: https://github.com/linhn0617/clio
+Ref: https://pypi.org/project/claude-session-search/
 
 ## Do not push thoroughness on newer models
 

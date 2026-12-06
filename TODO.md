@@ -78,8 +78,6 @@
   - If lean mode stays, try trimming Bash's description with tweakcc (https://github.com/Piebald-AI/tweakcc), which patches tool descriptions in Claude Code's binary and could patch claudio's pinned copy. Our own bash tool through MCP would lose the per-command permission rules, background commands with their notifications, and claudio's rendering of Bash calls.
   - If lean mode stays, revise the three notes in `claude/research.md` that assume Claude Code's default prompt: not repeating what it already asks for, searching it before adding an instruction, and that it discourages asking the user.
 
-- Search past sessions with a ready-made tool over the transcripts, now that memories are off, like clio (https://github.com/linhn0617/clio) or claude-session-search (https://pypi.org/project/claude-session-search/). Try both on our transcripts and pick one.
-
 - Give each Claude loop its own interval in a file next to its body, like `claude/loop/bodies/inbox.interval`, once a second loop needs a pace other than 30 minutes. Today the interval sits inside `CLAUDE_LOOP_COMMAND`, so it applies to every loop. After the change, the variable names only the program, like `claudio`, and `,claude-loop` adds `"/loop <interval>"`.
 
 ## CLIs and approval
