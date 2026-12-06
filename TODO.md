@@ -118,6 +118,8 @@
 
 - Send upstream the fork's commit "Do not unzoom to add or remove a pane that floats over the zoomed pane" (`2f17d066` on branch `niqodea` of `tmux/submodules/tmux`), with its regression test `regress/modal-pane-zoom-keeps-size.sh`. Today a modal pane opened or closed over a zoomed pane resizes the zoomed pane there and back, which moves copy mode in its history. Cherry-pick it onto a branch from upstream master without the OSC 2029 commits, and use the commit's body as the PR's description. Drop it instead if upstream merges GitHub issue 5668, which replaces window-wide zoom with per-pane zoom.
 
+- Stop `install-dotfiles` from moving a submodule that is already checked out. Its `git submodule update --init` checks out the commit `dev` records, so a submodule commit made before the bump in `dev`, like one in claudio, ends up detached. Only a submodule that is not checked out yet needs the update. Then delete the memory `install-dotfiles-resets-submodules` in `~/.claude/projects/-Users-nicodea-personal/memory`.
+
 ## Machine
 
 - Install gdb and strace on Debian, to look into a process that hangs or spins while it runs, without adding logs. macOS has lldb with the command line tools, and no strace.
