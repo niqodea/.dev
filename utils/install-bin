@@ -16,6 +16,46 @@ ffprobe_path="$(,get-package-path ffprobe)"
 magick_path="$(,get-package-path magick)"
 ,link-in-local-bin "$backup_path" "$magick_path" magick
 
+# Debian packages no yt-dlp recent enough for YouTube, and no Deno, so both come from their own releases on every system
+ytdlp_version='2026.12.06'
+deno_version='2.9.8'
+# Each download's sha256 changes with the versions above, and comes from the release's own digest on GitHub
+case "$os-$(uname -m)" in
+    'macos-arm64')
+        ytdlp_file='yt-dlp_macos'
+        ytdlp_sha256='4cc85940e10e5d7f8705d1461dba87fda6d9f703fc3ea3de978349c4492c1417'
+        deno_target='aarch64-apple-darwin'
+        deno_sha256='9f0bf660393da2eaff044cdc7444cb08c73f235849b61d224d825a194ce7c98e'
+        ;;
+    'macos-x86_64')
+        ytdlp_file='yt-dlp_macos'
+        ytdlp_sha256='4cc85940e10e5d7f8705d1461dba87fda6d9f703fc3ea3de978349c4492c1417'
+        deno_target='x86_64-apple-darwin'
+        deno_sha256='4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c'
+        ;;
+    'debian-aarch64')
+        ytdlp_file='yt-dlp_linux_aarch64'
+        ytdlp_sha256='08f4e51c5b8ed97db1a9ee4b0a30d4865472223f8ebb8684dc343f726e2cac31'
+        deno_target='aarch64-unknown-linux-gnu'
+        deno_sha256='d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905'
+        ;;
+    'debian-x86_64')
+        ytdlp_file='yt-dlp_linux'
+        ytdlp_sha256='babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046'
+        deno_target='x86_64-unknown-linux-gnu'
+        deno_sha256='e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609'
+        ;;
+    *)
+        >&2 echo "Unsupported processor: $(uname -m)"
+        exit 1
+        ;;
+esac
+ytdlp_path="$(,download-release "https://github.com/yt-dlp/yt-dlp/releases/download/$ytdlp_version/$ytdlp_file" "$ytdlp_sha256" yt-dlp "$ytdlp_version")"
+,link-in-local-bin "$backup_path" "$ytdlp_path/yt-dlp" yt-dlp
+# yt-dlp runs YouTube's JavaScript with the Deno it finds on PATH, and downloads nothing from YouTube without it
+deno_path="$(,download-release "https://github.com/denoland/deno/releases/download/v$deno_version/deno-$deno_target.zip" "$deno_sha256" deno "$deno_version")"
+,link-in-local-bin "$backup_path" "$deno_path/deno" deno
+
 # Podman runs containers without a daemon, so installing or upgrading it never stops a running container
 case "$os" in
     debian)
