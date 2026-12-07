@@ -102,6 +102,24 @@ For code, when every technique gets the same number of model calls, generating s
 Measured on: Claude Opus 5.5, gpt-oss-120b, Gemma 4, and 13 models in all (2026).
 Ref: https://arxiv.org/abs/2610.38977
 
+## Check our rules in a review, and change them by proposal
+
+Our rules are checked by a review after Claude writes, instead of loaded while it works (see "Enforce a behavior with a hook, not one more instruction" for what loading costs). Fowler warns that rules only loaded are never checked, while a review is one of his sensors (see "How a piece of the setup earns its place").
+
+The review finds candidates in several passes and checks them in one more, as uReview does at Uber, and as BitsAI-CR does at ByteDance, where one stage detects breaches of a taxonomy of review rules and a second filters them for precision.
+Ref: https://www.uber.com/blog/ureview/
+Ref: https://arxiv.org/abs/2501.15134
+
+A check earns its place by what people do with its reports. Google counts an "effective false positive" whenever a developer takes no action on a report, lets developers, not the check's authors, decide what counts as one, and deploys only checks with few of them. BitsAI-CR measures its rules by how many of their comments developers adopt. So a rule leaves the review when the sessions skip most of what it reports.
+Ref: https://cacm.acm.org/magazines/2018/4/226371-lessons-from-building-static-analysis-tools-at-google/pdf
+Ref: https://arxiv.org/abs/2501.15134
+
+Our answers to a prompt in the middle of work say little about whether a report is right: Claude Code users approve 93% of permission prompts, which Anthropic calls approval fatigue, where "people stop paying close attention to what they're approving". So the session's Claude decides on each report, and we judge the rules only when we set out to, on proposals that quote their evidence.
+Ref: https://www.anthropic.com/engineering/claude-code-auto-mode
+
+Anthropic pairs automated checks with "periodic human review for calibration" and suggests reading sampled transcripts every week. Our audit is that review: it reads what the sessions fixed and skipped, and checks a sample by hand, at the latest with each new model.
+Ref: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+
 ## State the trade-off, not the virtue
 
 A single prompt asking for high-quality code raises the issues a static analyzer finds, and barely changes complexity or quality scores.

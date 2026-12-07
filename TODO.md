@@ -71,7 +71,7 @@ Each item says what to do and why: a problem seen today, or the step a goal need
 - Compare `claudio-lean` with `claudio` (`claude/research.md`, Freehand). M-; starts `claudio-ab`, which picks one at random per session. After a few weeks of sessions from 5 December on, have the miner compare corrections and tokens per session by mode, above all on the three rules lean mode drops: minimal changes, no defensive code, and comments only for a non-obvious why.
   - If lean mode stays, trim Bash's description with tweakcc (https://github.com/Piebald-AI/tweakcc), and revise the notes in `claude/research.md` that assume Claude Code's default prompt.
 
-- Test the rules review (`claude/review`) on toy tasks before adding a rule, starting with writing plainly: Claude does each task with no rules loaded, the review checks the diffs, and you grade the same comments blind. Grade the diffs with Sonnet too. Why: a rule enters only once a test shows it helps (`claude/research.md`), and Sonnet costs less, so it replaces Opus if it agrees with your grades about as well.
+- Start the pool, `claude/rules/`, with writing plainly, and propose it for the rules review with the sessions where we corrected unclear comments, as `claude/review/README.md` describes. Why: the review has no rules yet, and Claude's comments needed rewording in several sessions from October to November 2026.
 
 - Give each Claude loop its own interval, like `claude/loop/bodies/inbox.interval`. Why: every loop shares one 30-minute pace, so a loop that should run more or less often can't.
 

@@ -6,4 +6,4 @@ allowed-tools: Bash(${CLAUDE_SKILL_DIR}/command *)
 ---
 Run `${CLAUDE_SKILL_DIR}/command $ARGUMENTS` from the repository of the change, in the background, and wait for it to finish, since a review can take several minutes. It prints the breaches it keeps on stdout, and its progress on stderr.
 
-Show me each breach as it printed it, then say which ones you would fix and why. Change nothing until I say which to fix.
+Fix each breach you agree with, without asking me. For each one you skip, say in one line why, naming its rule. Then list what you fixed and what you skipped.
