@@ -75,6 +75,10 @@ We write CLIs rather than MCP servers, because Claude can filter a CLI's output,
 The cost is that a CLI's output goes through the shell, where Claude can pipe it into `grep` and throw away its standard error, so that a failure reads like an empty result.
 An MCP tool returns its result and its errors to Claude in one piece, so it does not have this risk.
 
+### Review
+
+`/rules-review` reviews a change against our rules after Claude writes it, when we ask for it, as [`review/`](review/README.md) describes.
+
 ### Loops
 
 `,claude-loop <name>` starts Claude on a loop of tasks it repeats every 30 minutes, as [`loop/`](loop/README.md) describes.

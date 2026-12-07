@@ -1,0 +1,416 @@
+#!/usr/bin/env python3
+"""Review a change in the current git repository against the rules in `rules/`.
+
+The change is what the working tree holds on top of `base`, untracked files
+included, so it covers both commits and work not yet committed. Prints the
+breaches the review keeps, and its progress on stderr.
+"""
+
+import argparse
+import json
+import random
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+from types import NoneType, UnionType
+from typing import assert_never, get_args, get_type_hints
+
+# Opus caught more known issues than Sonnet in CodeRabbit's tests, measured on bugs, not rules
+# Ref: https://coderabbit.ai/blog/sonnet-5-5-model-review
+MODEL = "claude-opus-5-5"
+# A starting guess, to tune once reviews show what each call costs
+CALL_BUDGET_USD = 2.0
+GIT_TIMEOUT_SECONDS = 10
+CLAUDE_TIMEOUT_SECONDS = 600
+
+# Lockfiles change by hundreds of lines on a routine bump, and nobody reviews them by hand
+WITHOUT_LOCKFILES = tuple(
+    f":(exclude,glob)**/{name}"
+    for name in ("uv.lock", "Cargo.lock", "package-lock.json", "pnpm-lock.yaml")
+)
+
+# Findings and verdicts hold only these types, so the schemas need no others
+JSON_TYPES: dict[type, str] = {
+    str: "string",
+    int: "integer",
+    bool: "boolean",
+    NoneType: "null",
+}
+
+# Ref: https://stackoverflow.com/a/76646986
+type Json = dict[str, Json] | list[Json] | str | int | float | bool | None
+type JsonDict = dict[str, Json]
+
+
+@dataclass(frozen=True)
+class ChangeBreach:
+    """A breach by the change as a whole, such as its size, which no line of it can hold."""
+
+    rule: str
+    explanation: str
+
+
+@dataclass(frozen=True)
+class LineBreach:
+    """Lines of the change that break a rule."""
+
+    rule: str
+    explanation: str
+    path: str
+    start_line: int
+    line: int
+    suggestion: str | None
+
+
+type Breach = ChangeBreach | LineBreach
+
+
+@dataclass(frozen=True)
+class Instructions:
+    """What the passes that find breaches follow, and what the pass that checks them follows."""
+
+    find: str
+    check: str
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """Whether the check keeps a candidate breach, and why."""
+
+    candidate: int
+    keep: bool
+    reason: str
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="rules-review",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "base",
+        nargs="?",
+        default="HEAD",
+        help="the commit the change starts from, such as origin/main (default: %(default)s)",
+    )
+    args = parser.parse_args()
+
+    repo = Path(run_git(["rev-parse", "--show-toplevel"], Path.cwd()).strip())
+    # The diff starts where HEAD branched off the base, so commits the base gained since are left out
+    base = run_git(["merge-base", args.base, "HEAD"], repo).strip()
+    diff = read_diff(base, repo)
+    if diff == "":
+        print("Nothing changed since the base", file=sys.stderr)
+        return
+    # run is installed as a link, and find.md, check.md and rules/ sit next to the file the link points to
+    root = Path(__file__).resolve().parent
+    rules = read_rules(root / "rules")
+    if len(rules) == 0:
+        print("The review has no rules", file=sys.stderr)
+        return
+
+    instructions = Instructions(
+        (root / "find.md").read_text(), (root / "check.md").read_text()
+    )
+    for breach in review(diff, rules, instructions, repo):
+        match breach:
+            case ChangeBreach():
+                print(f"{breach.rule}\n{breach.explanation}\n")
+            case LineBreach():
+                lines = (
+                    str(breach.line)
+                    if breach.start_line == breach.line
+                    else f"{breach.start_line}-{breach.line}"
+                )
+                print(f"{breach.path}:{lines}: {breach.rule}\n{breach.explanation}")
+                if breach.suggestion is not None:
+                    print(f"Suggestion:\n{breach.suggestion}")
+                print()
+            case _:
+                assert_never(breach)
+
+
+def run(
+    command: list[str],
+    cwd: Path,
+    stdin: str | None,
+    timeout_seconds: int,
+    ok_codes: tuple[int, ...],
+) -> str:
+    """Run `command` in `cwd` and return what it printed."""
+    finished = subprocess.run(
+        command,
+        cwd=cwd,
+        input=stdin,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=timeout_seconds,
+    )
+    if finished.returncode not in ok_codes:
+        # Some commands, like `claude --print`, report errors such as a spend limit on stdout
+        output = finished.stderr.strip() or finished.stdout.strip()
+        raise RuntimeError(
+            f"{' '.join(command)} failed with code {finished.returncode}:\n{output}"
+        )
+    return finished.stdout
+
+
+def run_git(arguments: list[str], repo: Path) -> str:
+    """Run git with `arguments` in `repo`, and return what it printed."""
+    return run(["git", *arguments], repo, None, GIT_TIMEOUT_SECONDS, (0,))
+
+
+def read_diff(base: str, repo: Path) -> str:
+    """Return the diff from `base` to the working tree, with each untracked file as added."""
+    tracked = run_git(["diff", base, "--", ".", *WITHOUT_LOCKFILES], repo)
+    untracked_paths = run_git(
+        [
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            ".",
+            *WITHOUT_LOCKFILES,
+        ],
+        repo,
+    ).split("\0")[:-1]
+    # git diff --no-index exits with 1 when the files differ, which they always do here
+    untracked = [
+        run(
+            ["git", "diff", "--no-index", "--", "/dev/null", path],
+            repo,
+            None,
+            GIT_TIMEOUT_SECONDS,
+            (1,),
+        )
+        for path in untracked_paths
+    ]
+    return "".join([tracked, *untracked])
+
+
+def read_rules(rules_dir: Path) -> list[str]:
+    """Read every rule in `rules_dir`."""
+    if not rules_dir.is_dir():
+        raise FileNotFoundError(f"No rules directory at {rules_dir}")
+    return [path.read_text() for path in sorted(rules_dir.glob("*.md"))]
+
+
+def review(
+    diff: str, rules: list[str], instructions: Instructions, repo: Path
+) -> list[Breach]:
+    """Find the breaches of `rules` in `diff` in several passes, then check them in one more."""
+    # One pass finds different breaches on each run, and pays most attention to what it reads first,
+    # so each pass starts at a different part of the diff, with the rules in a different order
+    diffs = get_diff_orders(diff)
+    with ThreadPoolExecutor(len(diffs)) as executor:
+        passes = executor.map(
+            lambda seed, ordered_diff: find_breaches(
+                ordered_diff,
+                random.Random(seed).sample(rules, len(rules)),
+                instructions.find,
+                repo,
+            ),
+            range(len(diffs)),
+            diffs,
+        )
+        candidates = [breach for found in passes for breach in found]
+    if len(candidates) == 0:
+        return []
+    return check_breaches(candidates, diff, rules, instructions, repo)
+
+
+def get_diff_orders(diff: str) -> tuple[str, str, str]:
+    """Return `diff` with its files sorted by path, reversed, and starting from the middle file."""
+    files = sorted(
+        (file for file in re.split(r"(?m)^(?=diff --git )", diff) if file != ""),
+        key=read_path,
+    )
+    middle = len(files) // 2
+    return (
+        "".join(files),
+        "".join(reversed(files)),
+        "".join(files[middle:] + files[:middle]),
+    )
+
+
+def read_path(file: str) -> str:
+    """Read the path that the diff of one file is for from its header."""
+    # An untracked file's header names /dev/null first, so the path is read from the second name
+    return file.split("\n", 1)[0].rsplit(" b/", 1)[1]
+
+
+def find_breaches(
+    diff: str, rules: list[str], instructions: str, repo: Path
+) -> list[Breach]:
+    """Ask Claude which lines of `diff` break one of `rules`, most important first."""
+    prompt = "\n\n".join([instructions, *rules, describe_change(diff)])
+    schema = write_object_schema(
+        change_breaches=write_list_schema(ChangeBreach),
+        line_breaches=write_list_schema(LineBreach),
+        checked_rules={
+            "type": "array",
+            "items": {"type": "string"},
+            "description": 'Every rule, with the lines it applied to, or "n/a"',
+        },
+    )
+    answer = ask_claude(prompt, schema, repo)
+    # Listing every rule keeps Claude from skipping one, and shows which it looked at
+    print(
+        "Checked:\n" + "\n".join(map(str, read_list(answer["checked_rules"]))) + "\n",
+        file=sys.stderr,
+    )
+    return read_breaches(answer)
+
+
+def check_breaches(
+    candidates: list[Breach],
+    diff: str,
+    rules: list[str],
+    instructions: Instructions,
+    repo: Path,
+) -> list[Breach]:
+    """Ask Claude which `candidates` are right, merged and ranked."""
+    numbered = [
+        {"candidate": number, **asdict(breach)}
+        for number, breach in enumerate(candidates, start=1)
+    ]
+    prompt = "\n\n".join(
+        [
+            instructions.check,
+            # So the check judges a candidate by the same terms it was found by
+            f"# How the candidates were found\n\n{instructions.find}",
+            *rules,
+            describe_change(diff),
+            f"# Candidates\n\n{json.dumps(numbered, indent=2)}",
+        ]
+    )
+    # Verdicts come before the breaches in the schema, so Claude decides on each candidate before it writes the breaches it keeps
+    schema = write_object_schema(
+        verdicts=write_list_schema(Verdict),
+        change_breaches=write_list_schema(ChangeBreach),
+        line_breaches=write_list_schema(LineBreach),
+    )
+    answer = ask_claude(prompt, schema, repo)
+    for value in read_list(answer["verdicts"]):
+        verdict = parse(Verdict, value)
+        decision = "kept" if verdict.keep else "dropped"
+        print(
+            f"Candidate {verdict.candidate} {decision}: {verdict.reason}",
+            file=sys.stderr,
+        )
+    return read_breaches(answer)
+
+
+def read_breaches(answer: JsonDict) -> list[Breach]:
+    """Read the breaches by the whole change, then those at lines, from a review's answer."""
+    return [
+        *(parse(ChangeBreach, value) for value in read_list(answer["change_breaches"])),
+        *(parse(LineBreach, value) for value in read_list(answer["line_breaches"])),
+    ]
+
+
+def describe_change(diff: str) -> str:
+    """Write the part of a prompt that holds the change."""
+    return f"# Change diff\n\n{diff}"
+
+
+def ask_claude(prompt: str, schema: JsonDict, repo: Path) -> JsonDict:
+    """Run Claude on `prompt` in `repo` with tools that only read, and return its answer, shaped by `schema`."""
+    command = [
+        "claude",
+        "--print",
+        # The diff and the files hold text anybody may have written, so whatever it asks, Claude
+        # runs with file tools that stay in the repository, nothing that runs commands, and no MCP servers
+        "--restricted",
+        "--strict-mcp-config",
+        "--model",
+        MODEL,
+        "--max-budget-usd",
+        str(CALL_BUDGET_USD),
+        "--tools",
+        "Read,Grep,Glob",
+        "--output-format",
+        "json",
+        "--json-schema",
+        json.dumps(schema),
+    ]
+    print(
+        f"Reviewing with {MODEL}, for at most ${CALL_BUDGET_USD:.2f} and {CLAUDE_TIMEOUT_SECONDS}s",
+        file=sys.stderr,
+    )
+    result = json.loads(run(command, repo, prompt, CLAUDE_TIMEOUT_SECONDS, (0,)))
+    if result["subtype"] != "success":
+        raise RuntimeError(f"The review did not finish:\n{json.dumps(result)}")
+    seconds = result["duration_ms"] // 1000
+    print(
+        f"Done in {seconds // 60}m{seconds % 60:02d}s, ${result['total_cost_usd']:.2f}\n",
+        file=sys.stderr,
+    )
+    answer = result["structured_output"]
+    if not isinstance(answer, dict):
+        raise TypeError(f"The review answered with no object:\n{json.dumps(answer)}")
+    return answer
+
+
+def write_list_schema(cls: type) -> JsonDict:
+    """Write the JSON schema of a list of `cls`, a dataclass whose fields are listed in `JSON_TYPES`."""
+    properties: JsonDict = {}
+    for dataclass_field in fields(cls):
+        types = [
+            JSON_TYPES[member] for member in get_field_types(cls, dataclass_field.name)
+        ]
+        properties[dataclass_field.name] = {
+            "type": types[0] if len(types) == 1 else types
+        }
+    return {
+        "type": "array",
+        "items": write_object_schema(**properties),
+    }
+
+
+def write_object_schema(**properties: Json) -> JsonDict:
+    """Write the JSON schema of an object holding all of `properties`, in their order."""
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(properties),
+        "additionalProperties": False,
+    }
+
+
+def parse[T](cls: type[T], value: Json) -> T:
+    """Build `cls` from `value`, checking that it has each field, with its type, and nothing else."""
+    if not isinstance(value, dict) or set(value) != {
+        dataclass_field.name for dataclass_field in fields(cls)
+    }:
+        raise ValueError(f"Not a {cls.__name__}: {value!r}")
+    for name, member in value.items():
+        # Not isinstance, since a bool is also an int
+        if type(member) not in get_field_types(cls, name):
+            raise ValueError(
+                f"Not a {cls.__name__}, {name} has the wrong type: {value!r}"
+            )
+    return cls(**value)
+
+
+def get_field_types(cls: type, name: str) -> tuple[type, ...]:
+    """Return the types the field `name` of `cls` allows, one for each member of a union."""
+    hint = get_type_hints(cls)[name]
+    return get_args(hint) if isinstance(hint, UnionType) else (hint,)
+
+
+def read_list(value: Json) -> list[Json]:
+    """Return `value` as a list, or raise if it is not one."""
+    if not isinstance(value, list):
+        raise TypeError(f"Not a list: {value!r}")
+    return value
+
+
+if __name__ == "__main__":
+    main()

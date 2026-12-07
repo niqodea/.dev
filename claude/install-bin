@@ -28,6 +28,11 @@ done
 ,copy-in-home "$backup_path" "$root/clis/discord/command" .claude/skills/discord/command
 ,copy-in-home "$backup_path" "$root/clis/discord/SKILL.md" .claude/skills/discord/SKILL.md
 
+# Only we start the review, as /rules-review, so it stays off PATH. The skill's command is a link to the `run` script,
+# which looks for find.md, check.md and rules/ in its own directory, so a copy would find none of them
+,copy-in-home "$backup_path" "$root/review/SKILL.md" .claude/skills/rules-review/SKILL.md
+ln -sfn "$root/review/run" "$HOME/.claude/skills/rules-review/command"
+
 # flock comes with util-linux, so both systems run the same one
 ,install-package util-linux
 case "$os" in
