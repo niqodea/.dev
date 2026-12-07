@@ -1,0 +1,1 @@
+../../rules/write-plainly.md

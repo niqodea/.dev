@@ -1,0 +1,1 @@
+../../rules/write-only-what-the-next-reader-needs.md

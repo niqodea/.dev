@@ -25,7 +25,7 @@ Ref: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
 A weaker model can stand in for ours in one direction: what does not help it is unlikely to help ours, since in the Freehand study the structure that helped Sonnet 5.5 cost Opus 5.5. What helps it may still hinder ours, and ours may fail in ways it does not.
 Ref: https://arxiv.org/abs/2612.02442
 
-Record. Each piece says, next to it or in this file, which failure it prevents, since which month, and which sources shaped it. This repository is public, so the record names no session, person or customer.
+Record. Each piece says, next to it or in this file, which failure it prevents and which sources shaped it. This repository is public, so the record names no session, person or customer, and says nothing of how often or when we met the failure. That evidence stays outside git, with the proposal that brought the piece in and our answer to it.
 
 Removal. A periodic review of past transcripts asks whether each piece still prevents something, at the latest with each new model. For a frequent failure, a few reruns of the prompt that caused it, without the piece, settle it. A rare failure cannot be shown gone that way, since no failure in n runs only bounds its rate below about 3/n, so it is judged on real sessions over time. An enforced guard stays when Claude stops making the mistake, as defense in depth, unless it blocks legitimate work.
 

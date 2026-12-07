@@ -11,17 +11,17 @@ Only we start it: the skill sets `disable-model-invocation`, so Claude cannot st
 
 ## Rules
 
-- `../rules/`, the pool, holds every rule we have written, one file each: one behavior, why it matters, bad and good examples, and where it comes from, either a source with its link, or our own preference with the months we corrected Claude on it. The audit finds a rule's breaches by its title, so a title is unique and never changes.
+- `../rules/`, the pool, holds every rule we have written, one file each: one behavior, why it matters, bad and good examples, and a `<!-- Ref: <link> -->` comment when an outside source backs it. The audit finds a rule's breaches by its title, so a title is unique and never changes.
 - `rules/` here holds links to the pool rules the review checks.
 - A rule a program can check becomes a lint check instead.
 - A rule loaded while Claude works is the exception, for a breach that costs much to undo once the code exists, and it is tested as "Test" in `../research.md` describes.
 
 ## How the rules change
 
-Claude proposes every change, quoting its evidence, and we accept or reject it when we set out to improve the rules, never in the middle of work. A rejection keeps its reason, so the same proposal does not come back.
+We, or a Claude workflow, propose every change, quoting its evidence, and we accept or reject it when we set out to improve the rules, never in the middle of work. A proposal keeps its evidence and our answer outside git, as "Record" in `../research.md` says, and a rejection keeps its reason, so the same proposal does not come back.
 
 - Into the pool: a failure we corrected that no rule covers, or a practice a source names. It must not contradict a rule already there, since every change would then break one of the two.
-- From the pool into the review: Claude's work showed the rule's failure in independent sessions, more than once, as "Warrant" in `../research.md` asks. It is listed below, with the failure and the month it entered.
+- From the pool into the review: Claude's work showed the rule's failure in independent sessions, more than once, as "Warrant" in `../research.md` asks. It gets a link in `rules/`.
 - From the review back to the pool, at the audit:
   - Noisy: the sessions skipped most of its breaches, and still did after we rewrote its examples once.
   - Silent: it found nothing since the last audit, and a sample of recent changes shows that Claude follows it, not that the review misses its breaches. A rare failure cannot be shown gone this way, as "Removal" in `../research.md` says.
@@ -30,7 +30,3 @@ Claude proposes every change, quoting its evidence, and we accept or reject it w
 ## Audit
 
 With each new model, and every few weeks, Claude reads the transcripts of the reviews since the last audit: each rule's breaches, and which the sessions fixed or skipped, with their reasons. It checks a sample by hand against the rule, and proposes the moves above. It also reviews the same changes with Sonnet. If Sonnet finds about the same breaches as Opus, Sonnet replaces Opus, since Sonnet costs less.
-
-## In the review
-
-None yet.

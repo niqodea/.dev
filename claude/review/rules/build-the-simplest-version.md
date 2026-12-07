@@ -1,0 +1,1 @@
+../../rules/build-the-simplest-version.md
