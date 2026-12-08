@@ -1,7 +1,6 @@
 ---
 name: outlook
 description: Reads the user's Outlook mail and calendar, and requests a new mail or a reply, with the outlook CLI. Use when the user mentions email, their inbox, Outlook, a meeting or their calendar.
-allowed-tools: Bash(${CLAUDE_SKILL_DIR}/command *)
 ---
 Run the CLI as `${CLAUDE_SKILL_DIR}/command`.
 

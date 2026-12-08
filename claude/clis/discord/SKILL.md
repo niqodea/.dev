@@ -1,7 +1,6 @@
 ---
 name: discord
 description: Reads the channels, threads and forum posts of the Discord server the user's bot is in, with the read-only discord CLI. Use when the user mentions Discord, a Discord server, a Discord channel or a Discord link.
-allowed-tools: Bash(${CLAUDE_SKILL_DIR}/command *)
 ---
 Run the CLI as `${CLAUDE_SKILL_DIR}/command`.
 

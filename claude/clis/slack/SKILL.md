@@ -1,7 +1,6 @@
 ---
 name: slack
 description: Reads and searches Slack channels, DMs and threads, and requests a message or a reply, with the slack CLI. Use when the user mentions Slack, a channel, a DM, a thread or a Slack link.
-allowed-tools: Bash(${CLAUDE_SKILL_DIR}/command *)
 ---
 Run the CLI as `${CLAUDE_SKILL_DIR}/command`.
 
