@@ -66,10 +66,8 @@ This steers how Claude works, and protects nothing: Claude's shell has the same 
 `clis/` holds the CLIs we write for Claude, like `slack`, one folder each with its own README.
 Each one is installed as a Claude Code skill, with the CLI as the skill's `command`, and never on `PATH`, since Claude is the one that runs them.
 
-An action that several CLIs offer works the same way in each: the same command name, argument order, checks, output and errors, like `download` in `slack` and `outlook`.
-Claude can then use a CLI it has not run yet the way it uses the others, without reading its help.
-A CLI differs only where its service makes it, like the handle a file goes by.
-Ref: [Command Line Interface Guidelines](https://clig.dev/#subcommands), [Consistency and Standards](https://www.nngroup.com/articles/consistency-and-standards/)
+Each CLI is shaped so that Claude has the least to work out, as "Shape each CLI so Claude has the least to work out" in [`research.md`](research.md) explains: commands around tasks, names instead of IDs, one way to do each thing, lists that say on stderr what their bound left out, and errors that say what to do next.
+An action that several CLIs offer works the same way in each, like `download` in `slack` and `outlook`, and a CLI differs only where its service makes it, like the handle a file goes by.
 
 We write CLIs rather than MCP servers, because Claude can filter a CLI's output, save it to a file, and combine it with other commands, and our approval flow runs on commands.
 The cost is that a CLI's output goes through the shell, where Claude can pipe it into `grep` and throw away its standard error, so that a failure reads like an empty result.

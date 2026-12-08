@@ -88,6 +88,28 @@ Ref: https://arxiv.org/abs/2605.14038
 Claude Code cannot force a tool call: the API's `tool_choice` is not exposed, so a Stop hook that sends Claude back is the way to require one, for example a web search.
 Ref: https://code.claude.com/docs/en/hooks
 
+## Shape each CLI so Claude has the least to work out
+
+Our CLIs are used mostly by Claude, so each one leaves its reader as little to work out, remember or decide as the task allows. The Nielsen Norman Group asks designers to "eliminate, or at least minimize, extraneous cognitive load", and Anthropic asks the same of tools for agents, which should "use agent context judiciously". Anthropic's article covers what makes a tool easy for a model to use, and the Command Line Interface Guidelines cover everything else a CLI does, like help, errors and output. Both are advice from practice: Anthropic backs some points with its own evaluations, and the guidelines with none.
+Ref: https://www.nngroup.com/articles/minimize-cognitive-load/
+Ref: https://www.anthropic.com/engineering/writing-tools-for-agents
+Ref: https://clig.dev/
+
+From them, a CLI:
+- Has a few commands shaped around tasks, like `unread` in `slack`, instead of one per API call.
+- Takes and prints names, like `#general` or `@alice`, turns them into IDs itself, and prints an ID only where a later command needs it. Anthropic found that turning opaque identifiers into meaningful names "significantly improves Claude's precision".
+- Has one way to do each thing. An option that only saves typing, like a `--from` next to `search 'from:@alice'`, is left out, and the SKILL.md shows the one way instead. The Shopify CLI guidelines say "don't create shortcuts for flags", and Anthropic finds that agents confuse tools that are "overlapping".
+- Offers an option for a fact that Claude could not learn from the output, and fills in that fact itself, like a `--model` option that knows which label the model's pods carry. Anthropic asks to make explicit the context a new team member would miss.
+- Returns a list with a natural end, like unread messages, whole, and gives a list without one, like history or search, a default bound. The guidelines make "the default the right thing for most users", and Anthropic bounds output "with sensible default parameter values".
+- Says on stderr, before the results, what a bound left out and how to see more. The guidelines send messages to stderr so that "when commands are piped together, these messages are displayed to the user and not fed into the next command", so the note still shows after `| grep`, and Claude Code shows Claude both outputs.
+- Fails with what to do next, never with a bare code or a traceback. Anthropic asks errors to "clearly communicate specific and actionable improvements", and the guidelines to "catch errors and rewrite them for humans".
+- Suggests a next step only from what it knows, like the people a name could mean or the command that lists the channels, and never guesses with a "did you mean". The guidelines warn that "invalid input doesn't necessarily imply a simple typo", and Claude tends to follow a wrong guess.
+- Works like the others where it offers the same action, with the same command name, argument order, checks, output and errors, so Claude can use a CLI it has not run yet without reading its help. The guidelines ask for consistent subcommands, and the Nielsen Norman Group for internal consistency.
+- Never waits for input, prints plain text when its output goes to a program or to Claude, with colors only in a terminal, and has a SKILL.md with a short list of examples, which is what Claude reads first.
+Ref: https://shopify.github.io/cli/cli-kit/command-guidelines.html
+Ref: https://clig.dev/#subcommands
+Ref: https://www.nngroup.com/articles/consistency-and-standards/
+
 ## Review against named criteria, not "make it better"
 
 Without outside feedback, a model asked to review and correct its own answer rarely improves it, and sometimes makes it worse.
