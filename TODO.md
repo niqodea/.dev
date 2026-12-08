@@ -6,8 +6,6 @@ Each item says what to do and why: a problem seen today, or the step a goal need
 
 ### Before going public
 
-- Review claudio's commits `3969e90` to `a6b83bb` (submodule bumps `bb6dda4` to `95b624e` here, about 2,500 lines) and remove the complexity they added. Why: they started as Ctrl+Q queueing and grew into a chain of fixes, each with its own contract checks. `1615be8` already removed send now.
-
 - Handle the heartbeat Claude Code 2.1.323+ sends every 30 seconds while hooks run in `claude -p`, by showing on the label row that a hook runs. Why: claudio shows it as an unknown message. Its shape is undocumented, so capture one first, with a hook that sleeps over 30 seconds.
 
 - Show the sign-in expiry warning (`Warning: this sign-in ends between <date> and <date>`) as a notice with `claude auth login`. Why: claudio shows every line of Claude Code's error output as a red failure. First check whether stream mode sends it on stderr or as a message.
