@@ -5,7 +5,6 @@ Items go by priority, highest first, so the next one to do is the top one. Add a
 
 ## Release claudio 0.1.0
 
-- claudio: Handle the heartbeat Claude Code 2.1.323+ sends every 30 seconds while hooks run in `claude -p`, by showing on the label row that a hook runs. Why: claudio shows it as an unknown message. Its shape is undocumented, so capture one first, with a hook that sleeps over 30 seconds.
 - claudio: Show the sign-in expiry warning (`Warning: this sign-in ends between <date> and <date>`) as a notice with `claude auth login`. Why: claudio shows every line of Claude Code's error output as a red failure. First check whether stream mode sends it on stderr or as a message.
 - claudio: Decide how to show tabs, like less's `-x`, bat's `--tabs` or vim's `tabstop`. Why: claudio shows a tab as one space, which flattens tab indentation, as in Go or Makefiles.
 - claudio: Test claudio in kitty, Alacritty, WezTerm, iTerm2 and GNOME Terminal, above all resizing the input box, and list the ones that work in the README. Why: the README says it is tested only in tmux.
