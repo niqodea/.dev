@@ -1,0 +1,1053 @@
+#!/usr/bin/env python3
+"""Read-only Linear CLI.
+
+Reads LINEAR_API_KEY, a personal API key with only the Read permission.
+"""
+
+import argparse
+import http.client
+import itertools
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, NewType
+
+TeamId = NewType("TeamId", str)
+UserId = NewType("UserId", str)
+CommentId = NewType("CommentId", str)
+
+API_URL = "https://api.linear.app/graphql"
+# Linear serves the files people add to issues and comments from here, and
+# only to a request that carries the key
+# Ref: https://linear.app/developers/file-storage-authentication
+UPLOADS_URL = "https://uploads.linear.app/"
+# Someone is waiting at the terminal, and an answer later than this is not worth
+# waiting for
+TIMEOUT_SECONDS = 30
+# Linear's schema allows at most 250 nodes per call
+# Ref: https://studio.apollographql.com/public/Linear-API/variant/current/schema/reference
+PAGE_SIZE = 250
+TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M"
+BODY_INDENT = "    "
+# Enough for a team's or a person's open work, and few enough to leave room
+# in Claude's context
+DEFAULT_ISSUE_LIMIT = 50
+DEFAULT_SEARCH_LIMIT = 20
+# Ref: https://linear.app/docs/configuring-workflows
+CLOSED_STATE_TYPES = ("completed", "canceled")
+ISSUE_ID_PATTERN = r"[A-Za-z][A-Za-z0-9_]*-\d+"
+ISSUE_LINK_PATTERN = rf"https://linear\.app/[^/]+/issue/({ISSUE_ID_PATTERN})(?:/\S*)?"
+# Linear names a relation from the side of the issue that holds it, so the other
+# side reads it in reverse
+# Ref: https://linear.app/docs/issue-relations
+INVERSE_RELATIONS = {
+    "blocks": "blocked by",
+    "duplicate": "duplicated by",
+    "related": "related",
+    "similar": "similar",
+}
+
+ISSUE_SUMMARY_FIELDS = """
+    identifier title priority priorityLabel updatedAt
+    state { name } assignee { displayName } project { name }
+"""
+
+
+@dataclass(frozen=True)
+class IssueSummary:
+    identifier: str
+    title: str
+    state: str
+    # None for an issue without a priority, which Linear calls "No priority"
+    priority: str | None
+    assignee: str | None
+    project: str | None
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class Listing:
+    issues: tuple[IssueSummary, ...]
+    has_more: bool
+
+
+@dataclass(frozen=True)
+class Relation:
+    # Read from this issue, like "blocks" or "blocked by"
+    kind: str
+    issue: IssueSummary
+
+
+@dataclass(frozen=True)
+class Link:
+    title: str
+    url: str
+
+
+@dataclass(frozen=True)
+class Comment:
+    id: CommentId
+    # None for a comment that is not a reply
+    parent_id: CommentId | None
+    at: datetime
+    author: str
+    body: str
+
+
+@dataclass(frozen=True)
+class Issue:
+    summary: IssueSummary
+    url: str
+    team: str
+    description: str
+    labels: tuple[str, ...]
+    cycle: str | None
+    milestone: str | None
+    estimate: float | None
+    due_date: str | None
+    creator: str | None
+    created_at: datetime
+    branch_name: str
+    parent: IssueSummary | None
+    children: tuple[IssueSummary, ...]
+    relations: tuple[Relation, ...]
+    links: tuple[Link, ...]
+    comments: tuple[Comment, ...]
+
+
+@dataclass(frozen=True)
+class Notification:
+    at: datetime
+    actor: str
+    kind: str
+    # What it is about, like "ENG-123 Fix the login", or None for a notification
+    # about nothing in particular, like a system notice
+    subject: str | None
+    text: str | None
+
+
+@dataclass(frozen=True)
+class Team:
+    id: TeamId
+    key: str
+    name: str
+    # Like "cycle 42, 2026-12-01 to 2026-12-14", None for a team without cycles
+    active_cycle: str | None
+
+
+@dataclass(frozen=True)
+class Project:
+    name: str
+    status: str
+    lead: str | None
+    target_date: str | None
+    team_keys: tuple[str, ...]
+    url: str
+
+
+class LinearError(Exception):
+    """A call to Linear that failed."""
+
+
+class NotFound(LinearError):
+    """Something Linear has nothing for, like an issue ID nobody uses."""
+
+
+class UsageError(Exception):
+    """An argument that points at nothing in Linear."""
+
+
+class Linear:
+    def __init__(self, api_key: str) -> None:
+        self._api_key = api_key
+
+    def query(self, document: str, variables: Mapping[str, Any]) -> Any:
+        """Send a GraphQL query and return its data.
+
+        The CLI sends no mutation, so it cannot change the workspace, whatever
+        the key is allowed to do.
+        """
+        if not document.lstrip().startswith("query "):
+            raise ValueError("The CLI only sends queries")
+        request = urllib.request.Request(
+            API_URL,
+            data=json.dumps({"query": document, "variables": variables}).encode(),
+            headers={
+                "Authorization": self._api_key,
+                "Content-Type": "application/json",
+            },
+        )
+        body = json.loads(self._send(request))
+        if "errors" in body:
+            raise to_error(body["errors"])
+        return body["data"]
+
+    def paginate(
+        self, document: str, variables: Mapping[str, Any], path: Sequence[str]
+    ) -> Iterator[Mapping[str, Any]]:
+        """Yield the nodes of the connection at the path, fetching the next page only when it is reached.
+
+        The document takes the cursor as $after.
+        """
+        after = None
+        while True:
+            connection = self.query(document, {**variables, "after": after})
+            for key in path:
+                connection = connection[key]
+            yield from connection["nodes"]
+            if not connection["pageInfo"]["hasNextPage"]:
+                return
+            after = connection["pageInfo"]["endCursor"]
+
+    def download(self, url: str) -> bytes:
+        request = urllib.request.Request(url, headers={"Authorization": self._api_key})
+        return self._send(request)
+
+    def _send(self, request: urllib.request.Request) -> bytes:
+        is_retried = False
+        while True:
+            try:
+                with urllib.request.urlopen(
+                    request, timeout=TIMEOUT_SECONDS
+                ) as response:
+                    return response.read()
+            except urllib.error.HTTPError as error:
+                content = error.read()
+                try:
+                    errors = json.loads(content)["errors"]
+                except (ValueError, KeyError, TypeError):
+                    raise LinearError(
+                        f"Linear answered {error.code}: {content[:200]!r}"
+                    ) from error
+                raise to_error(errors) from error
+            # A query changes nothing, so it is sent again once when the
+            # connection drops, though GraphQL sends it as a POST
+            # Ref: https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
+            except (http.client.IncompleteRead, ConnectionError) as error:
+                if is_retried:
+                    raise LinearError(
+                        f"The connection to Linear dropped twice: {error!r}"
+                    ) from error
+                is_retried = True
+
+
+def to_error(errors: Sequence[Mapping[str, Any]]) -> LinearError:
+    """Turn Linear's GraphQL errors into one that says what to do next.
+
+    Ref: https://linear.app/developers/rate-limiting
+    """
+    codes = {error.get("extensions", {}).get("code") for error in errors}
+    messages = "; ".join(
+        # Linear ends its messages with a period, and the CLI adds its own text after them
+        (
+            error.get("extensions", {}).get("userPresentableMessage")
+            or error["message"]
+        ).rstrip(".")
+        for error in errors
+    )
+    if "AUTHENTICATION_ERROR" in codes:
+        return LinearError(
+            f"Linear refused LINEAR_API_KEY: {messages}. See README.md for a new key"
+        )
+    if "RATELIMITED" in codes:
+        return LinearError(
+            f"Linear limits how much a key asks for in an hour: {messages}."
+            " Try again later, or ask for less with --limit"
+        )
+    # Linear marks a missing entity only in the message, like "Entity not found: Issue"
+    if any(error["message"].startswith("Entity not found") for error in errors):
+        return NotFound(messages)
+    return LinearError(messages)
+
+
+class Directory:
+    """The workspace's teams, people, projects, labels and states, looked up by name."""
+
+    def __init__(self, linear: Linear) -> None:
+        self._linear = linear
+
+    def find_team_id(self, key_or_name: str) -> TeamId:
+        teams = list_teams(self._linear)
+        wanted = key_or_name.casefold()
+        for team in teams:
+            if wanted in (team.key.casefold(), team.name.casefold()):
+                return team.id
+        names = ", ".join(f"{team.key} ({team.name})" for team in teams)
+        raise UsageError(f"No team {key_or_name}, among: {names}")
+
+    def find_user_id(self, name: str) -> UserId:
+        users = list(
+            self._linear.paginate(
+                """
+                query Users($after: String) {
+                  users(first: 250, after: $after) {
+                    nodes { id name displayName email }
+                    pageInfo { hasNextPage endCursor }
+                  }
+                }
+                """,
+                {},
+                ("users",),
+            )
+        )
+        wanted = name.removeprefix("@").casefold()
+        named = [
+            user
+            for user in users
+            if wanted
+            in (
+                user["name"].casefold(),
+                user["displayName"].casefold(),
+                user["email"].casefold(),
+            )
+        ]
+        match named:
+            case [user]:
+                return UserId(user["id"])
+            case []:
+                people = ", ".join(sorted(user["displayName"] for user in users))
+                raise UsageError(f"Nobody is called {name}, among: {people}")
+            case _:
+                emails = ", ".join(user["email"] for user in named)
+                raise UsageError(
+                    f"Several people are called {name}, so give an email: {emails}"
+                )
+
+    def find_project_ids(self, name: str) -> tuple[str, ...]:
+        return self._find_ids(
+            """
+            query Projects($after: String) {
+              projects(first: 250, after: $after, includeArchived: true) {
+                nodes { id name }
+                pageInfo { hasNextPage endCursor }
+              }
+            }
+            """,
+            ("projects",),
+            name,
+            f"No project {name}. `command projects` lists the active ones",
+        )
+
+    def find_label_ids(self, name: str) -> tuple[str, ...]:
+        return self._find_ids(
+            """
+            query Labels($after: String) {
+              issueLabels(first: 250, after: $after) {
+                nodes { id name }
+                pageInfo { hasNextPage endCursor }
+              }
+            }
+            """,
+            ("issueLabels",),
+            name,
+            f"No label {name}",
+        )
+
+    def find_state_ids(self, name: str) -> tuple[str, ...]:
+        """Return the states of every team with this name, since each team has its own."""
+        states = list(
+            self._linear.paginate(
+                """
+                query States($after: String) {
+                  workflowStates(first: 250, after: $after) {
+                    nodes { id name }
+                    pageInfo { hasNextPage endCursor }
+                  }
+                }
+                """,
+                {},
+                ("workflowStates",),
+            )
+        )
+        ids = tuple(
+            state["id"]
+            for state in states
+            if state["name"].casefold() == name.casefold()
+        )
+        if not ids:
+            names = ", ".join(sorted({state["name"] for state in states}))
+            raise UsageError(f"No state {name}, among: {names}")
+        return ids
+
+    def _find_ids(
+        self, document: str, path: Sequence[str], name: str, missing: str
+    ) -> tuple[str, ...]:
+        # Names are not unique, so every match is kept, as Linear's own filters
+        # by name would
+        ids = tuple(
+            node["id"]
+            for node in self._linear.paginate(document, {}, path)
+            if node["name"].casefold() == name.casefold()
+        )
+        if not ids:
+            raise UsageError(missing)
+        return ids
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Read-only Linear CLI.",
+        epilog="""\
+examples:
+  command issues --assignee me                    your open issues
+  command issues --team ENG --cycle               the open issues in ENG's current cycle
+  command issues --project 'Mobile app' -n 100    a project's open issues
+  command issues --assignee alice --state Done    what Alice finished, latest first
+  command issue ENG-123                           an issue in full, with its comments
+  command issue 'https://linear.app/…/issue/ENG-123/…'    an issue, from a copied link
+  command issue alice/eng-123-fix-login           the issue of a git branch
+  command search 'login timeout'                  issues whose text matches
+  command unread                                  your inbox notifications not read yet
+  command teams                                   teams, with their current cycle
+  command projects                                the projects in progress or planned
+  command download 'https://uploads.linear.app/…' /tmp/image.png    save a file an issue shows
+""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    issues_parser = commands.add_parser(
+        "issues",
+        help="list the open issues that match, the latest updated first",
+    )
+    issues_parser.add_argument("--team", help="the team's key, like ENG, or name")
+    issues_parser.add_argument(
+        "--assignee", help="a person's name, username or email, or me"
+    )
+    issues_parser.add_argument("--project", help="the project's name")
+    issues_parser.add_argument("--label", help="the label's name")
+    issues_parser.add_argument(
+        "--state",
+        help="the state's name, like Done, which also lists closed issues",
+    )
+    issues_parser.add_argument(
+        "--cycle",
+        action="store_true",
+        help="only the issues in their team's current cycle",
+    )
+    issues_parser.add_argument(
+        "-n", "--limit", type=parse_limit, default=DEFAULT_ISSUE_LIMIT
+    )
+
+    issue_parser = commands.add_parser(
+        "issue", help="print an issue in full, with its comments"
+    )
+    issue_parser.add_argument(
+        "issue", help="the issue's ID, like ENG-123, its link, or a git branch"
+    )
+
+    search_parser = commands.add_parser(
+        "search", help="search issues, open or closed, by their text"
+    )
+    search_parser.add_argument("query", nargs="+", help="the words to look for")
+    search_parser.add_argument(
+        "-n", "--limit", type=parse_limit, default=DEFAULT_SEARCH_LIMIT
+    )
+
+    commands.add_parser(
+        "unread", help="print the notifications in your inbox you have not read"
+    )
+    commands.add_parser("teams", help="list the teams, with their current cycle")
+    commands.add_parser(
+        "projects", help="list the projects in progress, planned or in the backlog"
+    )
+
+    download_parser = commands.add_parser(
+        "download", help="save a file an issue or a comment shows to a new file"
+    )
+    download_parser.add_argument(
+        "url",
+        type=parse_upload_url,
+        help=f"the file's link, which starts with {UPLOADS_URL}",
+    )
+    download_parser.add_argument(
+        "path",
+        type=parse_new_file_path,
+        help="the file to save it to, which must not exist yet",
+    )
+
+    args = parser.parse_args()
+    api_key = os.environ.get("LINEAR_API_KEY")
+    # An empty key is what the README's export leaves when the Keychain has none
+    if api_key is None or api_key == "":
+        sys.exit("Set LINEAR_API_KEY to a personal API key, see README.md")
+    linear = Linear(api_key)
+
+    try:
+        match args.command:
+            case "issues":
+                issue_filter = make_issue_filter(Directory(linear), args)
+                listing = list_issues(linear, issue_filter, args.limit)
+                if listing.has_more:
+                    print(
+                        f"Issues left out after the latest updated {args.limit}."
+                        " Raise --limit, or narrow the filters",
+                        file=sys.stderr,
+                    )
+                if not listing.issues:
+                    print("No issues")
+                for summary in listing.issues:
+                    print(format_summary(summary))
+            case "issue":
+                print(format_issue(get_issue(linear, args.issue)))
+            case "search":
+                listing = search_issues(linear, " ".join(args.query), args.limit)
+                if listing.has_more:
+                    print(
+                        f"Issues left out after the first {args.limit}."
+                        " Raise --limit, or add words",
+                        file=sys.stderr,
+                    )
+                if not listing.issues:
+                    print("No issues")
+                for summary in listing.issues:
+                    print(format_summary(summary))
+            case "unread":
+                notifications = list_unread(linear)
+                if not notifications:
+                    print("No unread notifications")
+                for notification in notifications:
+                    print(format_notification(notification))
+            case "teams":
+                for team in list_teams(linear):
+                    print(format_team(team))
+            case "projects":
+                for project in list_projects(linear):
+                    print(format_project(project))
+            case "download":
+                content = linear.download(args.url)
+                # Fail if another process created the file during the download
+                with args.path.open("xb") as file:
+                    file.write(content)
+                print(f"Saved {len(content)} bytes to {args.path}")
+            case _:
+                raise ValueError(f"Unknown command {args.command}")
+    except (LinearError, UsageError) as error:
+        sys.exit(str(error))
+
+
+def parse_limit(value: str) -> int:
+    limit = int(value)
+    if limit < 1:
+        raise argparse.ArgumentTypeError(f"{value} is not a positive number")
+    return limit
+
+
+def parse_upload_url(value: str) -> str:
+    if not value.startswith(UPLOADS_URL):
+        raise argparse.ArgumentTypeError(
+            f"{value} is not a file Linear keeps, whose link starts with"
+            f" {UPLOADS_URL}. Other links need no key"
+        )
+    return value
+
+
+def parse_new_file_path(value: str) -> Path:
+    # Checked before the download. A missing folder is not created, since a
+    # mistyped one would save the file somewhere unexpected
+    path = Path(value)
+    if not path.parent.is_dir():
+        raise argparse.ArgumentTypeError(f"No folder {path.parent}")
+    if path.exists():
+        raise argparse.ArgumentTypeError(f"{path} already exists")
+    return path
+
+
+def make_issue_filter(directory: Directory, args: argparse.Namespace) -> dict[str, Any]:
+    """Return Linear's filter for the options given, with each name turned into IDs.
+
+    Ref: https://linear.app/developers/filtering
+    """
+    issue_filter: dict[str, Any] = {}
+    if args.team is not None:
+        issue_filter["team"] = {"id": {"eq": directory.find_team_id(args.team)}}
+    match args.assignee:
+        case None:
+            pass
+        case "me":
+            issue_filter["assignee"] = {"isMe": {"eq": True}}
+        case name:
+            issue_filter["assignee"] = {"id": {"eq": directory.find_user_id(name)}}
+    if args.project is not None:
+        issue_filter["project"] = {
+            "id": {"in": list(directory.find_project_ids(args.project))}
+        }
+    if args.label is not None:
+        issue_filter["labels"] = {
+            "some": {"id": {"in": list(directory.find_label_ids(args.label))}}
+        }
+    if args.state is None:
+        issue_filter["state"] = {"type": {"nin": list(CLOSED_STATE_TYPES)}}
+    else:
+        issue_filter["state"] = {
+            "id": {"in": list(directory.find_state_ids(args.state))}
+        }
+    if args.cycle:
+        issue_filter["cycle"] = {"isActive": {"eq": True}}
+    return issue_filter
+
+
+def list_issues(linear: Linear, issue_filter: Mapping[str, Any], limit: int) -> Listing:
+    nodes = linear.paginate(
+        f"""
+        query Issues($filter: IssueFilter, $first: Int, $after: String) {{
+          issues(filter: $filter, first: $first, after: $after, orderBy: updatedAt) {{
+            nodes {{ {ISSUE_SUMMARY_FIELDS} }}
+            pageInfo {{ hasNextPage endCursor }}
+          }}
+        }}
+        """,
+        {"filter": issue_filter, "first": min(limit + 1, PAGE_SIZE)},
+        ("issues",),
+    )
+    return take_listing(nodes, limit)
+
+
+def search_issues(linear: Linear, term: str, limit: int) -> Listing:
+    nodes = linear.paginate(
+        f"""
+        query Search($term: String!, $first: Int, $after: String) {{
+          searchIssues(term: $term, first: $first, after: $after) {{
+            nodes {{ {ISSUE_SUMMARY_FIELDS} }}
+            pageInfo {{ hasNextPage endCursor }}
+          }}
+        }}
+        """,
+        {"term": term, "first": min(limit + 1, PAGE_SIZE)},
+        ("searchIssues",),
+    )
+    return take_listing(nodes, limit)
+
+
+def take_listing(nodes: Iterator[Mapping[str, Any]], limit: int) -> Listing:
+    # One past the limit, to tell whether there are more
+    items = list(itertools.islice(nodes, limit + 1))
+    return Listing(
+        issues=tuple(parse_summary(item) for item in items[:limit]),
+        has_more=len(items) > limit,
+    )
+
+
+def get_issue(linear: Linear, reference: str) -> Issue:
+    """Return the issue an ID, a link or a git branch points at."""
+    if (link := re.fullmatch(ISSUE_LINK_PATTERN, reference)) is not None:
+        issue_id = link[1]
+    elif re.fullmatch(ISSUE_ID_PATTERN, reference) is not None:
+        issue_id = reference
+    else:
+        data = linear.query(
+            """
+            query Branch($branch: String!) {
+              issueVcsBranchSearch(branchName: $branch) { identifier }
+            }
+            """,
+            {"branch": reference},
+        )
+        if data["issueVcsBranchSearch"] is None:
+            raise UsageError(
+                f"{reference} is no issue ID like ENG-123, link, or branch of an"
+                " issue. `command search` finds issues by their text"
+            )
+        issue_id = data["issueVcsBranchSearch"]["identifier"]
+    try:
+        data = linear.query(
+            f"""
+            query Issue($id: String!) {{
+              issue(id: $id) {{
+                {ISSUE_SUMMARY_FIELDS}
+                url description estimate dueDate branchName createdAt
+                team {{ key name }}
+                creator {{ displayName }}
+                cycle {{ number name }}
+                projectMilestone {{ name }}
+                labels {{ nodes {{ name }} }}
+                parent {{ {ISSUE_SUMMARY_FIELDS} }}
+                children(first: 100) {{ nodes {{ {ISSUE_SUMMARY_FIELDS} }} }}
+                relations(first: 50) {{
+                  nodes {{ type relatedIssue {{ {ISSUE_SUMMARY_FIELDS} }} }}
+                }}
+                inverseRelations(first: 50) {{
+                  nodes {{ type issue {{ {ISSUE_SUMMARY_FIELDS} }} }}
+                }}
+                attachments(first: 50) {{ nodes {{ title url }} }}
+              }}
+            }}
+            """,
+            {"id": issue_id},
+        )
+    except NotFound:
+        raise UsageError(
+            f"No issue {issue_id}. `command search` finds issues by their text"
+        )
+    item = data["issue"]
+    comments = linear.paginate(
+        """
+        query Comments($id: String!, $after: String) {
+          issue(id: $id) {
+            comments(first: 250, after: $after) {
+              nodes {
+                id body createdAt
+                parent { id }
+                user { displayName }
+                botActor { name }
+                externalUser { name }
+              }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+        """,
+        {"id": issue_id},
+        ("issue", "comments"),
+    )
+    cycle = item["cycle"]
+    return Issue(
+        summary=parse_summary(item),
+        url=item["url"],
+        team=item["team"]["name"],
+        description=item["description"] or "",
+        labels=tuple(label["name"] for label in item["labels"]["nodes"]),
+        cycle=None
+        if cycle is None
+        else cycle["name"] or f"cycle {int(cycle['number'])}",
+        milestone=(item["projectMilestone"] or {}).get("name"),
+        estimate=item["estimate"],
+        due_date=item["dueDate"],
+        creator=(item["creator"] or {}).get("displayName"),
+        created_at=parse_time(item["createdAt"]),
+        branch_name=item["branchName"],
+        parent=parse_summary(item["parent"]) if item["parent"] is not None else None,
+        children=tuple(parse_summary(child) for child in item["children"]["nodes"]),
+        relations=(
+            *(
+                Relation(
+                    kind=relation["type"], issue=parse_summary(relation["relatedIssue"])
+                )
+                for relation in item["relations"]["nodes"]
+            ),
+            *(
+                Relation(
+                    kind=INVERSE_RELATIONS.get(relation["type"], relation["type"]),
+                    issue=parse_summary(relation["issue"]),
+                )
+                for relation in item["inverseRelations"]["nodes"]
+            ),
+        ),
+        links=tuple(
+            Link(title=attachment["title"], url=attachment["url"])
+            for attachment in item["attachments"]["nodes"]
+        ),
+        comments=tuple(
+            sorted((parse_comment(comment) for comment in comments), key=lambda c: c.at)
+        ),
+    )
+
+
+def list_unread(linear: Linear) -> tuple[Notification, ...]:
+    """Return the unread notifications of the inbox, oldest first.
+
+    The inbox leaves out the archived and snoozed ones, and groups related
+    activity into one notification, as Linear's own inbox shows it.
+    """
+    nodes = linear.paginate(
+        """
+        query Unread($after: String) {
+          inboxNotifications(first: 250, after: $after, unreadOnly: true) {
+            nodes {
+              type createdAt
+              actor { displayName }
+              botActor { name }
+              ... on IssueNotification {
+                reactionEmoji
+                issue { identifier title }
+                comment { body }
+              }
+              ... on ProjectNotification {
+                project { name }
+                projectUpdate { body }
+                comment { body }
+              }
+            }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        """,
+        {},
+        ("inboxNotifications",),
+    )
+    return tuple(
+        sorted((parse_notification(node) for node in nodes), key=lambda n: n.at)
+    )
+
+
+def list_teams(linear: Linear) -> tuple[Team, ...]:
+    nodes = linear.paginate(
+        """
+        query Teams($after: String) {
+          teams(first: 250, after: $after) {
+            nodes {
+              id key name
+              activeCycle { number name startsAt endsAt }
+            }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        """,
+        {},
+        ("teams",),
+    )
+    return tuple(
+        sorted((parse_team(node) for node in nodes), key=lambda team: team.key)
+    )
+
+
+def list_projects(linear: Linear) -> tuple[Project, ...]:
+    nodes = linear.paginate(
+        """
+        query Projects($after: String) {
+          projects(
+            first: 50
+            after: $after
+            filter: { status: { type: { nin: ["completed", "canceled"] } } }
+          ) {
+            nodes {
+              name url targetDate
+              status { name }
+              lead { displayName }
+              teams(first: 10) { nodes { key } }
+            }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+        """,
+        {},
+        ("projects",),
+    )
+    return tuple(
+        sorted(
+            (
+                Project(
+                    name=node["name"],
+                    status=node["status"]["name"],
+                    lead=(node["lead"] or {}).get("displayName"),
+                    target_date=node["targetDate"],
+                    team_keys=tuple(team["key"] for team in node["teams"]["nodes"]),
+                    url=node["url"],
+                )
+                for node in nodes
+            ),
+            key=lambda project: project.name.casefold(),
+        )
+    )
+
+
+def parse_time(value: str) -> datetime:
+    return datetime.fromisoformat(value).astimezone()
+
+
+def parse_summary(item: Mapping[str, Any]) -> IssueSummary:
+    return IssueSummary(
+        identifier=item["identifier"],
+        title=item["title"],
+        state=item["state"]["name"],
+        # Linear numbers the priorities from 0, which is No priority
+        priority=item["priorityLabel"] if item["priority"] != 0 else None,
+        assignee=(item["assignee"] or {}).get("displayName"),
+        project=(item["project"] or {}).get("name"),
+        updated_at=parse_time(item["updatedAt"]),
+    )
+
+
+def parse_comment(item: Mapping[str, Any]) -> Comment:
+    match item:
+        case {"user": {"displayName": author}}:
+            pass
+        case {"botActor": {"name": author}} | {"externalUser": {"name": author}}:
+            pass
+        case _:
+            author = "?"
+    return Comment(
+        id=CommentId(item["id"]),
+        parent_id=CommentId(item["parent"]["id"]) if item["parent"] else None,
+        at=parse_time(item["createdAt"]),
+        author=author,
+        body=item["body"],
+    )
+
+
+def parse_notification(item: Mapping[str, Any]) -> Notification:
+    match item:
+        case {"actor": {"displayName": actor}} | {"botActor": {"name": str(actor)}}:
+            pass
+        case _:
+            actor = "Linear"
+    match item:
+        case {"issue": {"identifier": identifier, "title": title}}:
+            subject: str | None = f"{identifier} {title}"
+        case {"project": {"name": name}}:
+            subject = f"project {name}"
+        case _:
+            subject = None
+    text = (item.get("comment") or item.get("projectUpdate") or {}).get("body")
+    if item.get("reactionEmoji"):
+        text = item["reactionEmoji"]
+    return Notification(
+        at=parse_time(item["createdAt"]),
+        actor=actor,
+        kind=split_camel_case(item["type"]),
+        subject=subject,
+        text=text,
+    )
+
+
+def parse_team(item: Mapping[str, Any]) -> Team:
+    cycle = item["activeCycle"]
+    active_cycle = None
+    if cycle is not None:
+        name = cycle["name"] or f"cycle {int(cycle['number'])}"
+        starts = parse_time(cycle["startsAt"])
+        ends = parse_time(cycle["endsAt"])
+        active_cycle = f"{name}, {starts:%Y-%m-%d} to {ends:%Y-%m-%d}"
+    return Team(
+        id=TeamId(item["id"]),
+        key=item["key"],
+        name=item["name"],
+        active_cycle=active_cycle,
+    )
+
+
+def split_camel_case(value: str) -> str:
+    """Turn a notification type, like issueNewComment, into words."""
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", value).lower()
+
+
+def format_summary(summary: IssueSummary) -> str:
+    details = [
+        summary.assignee or "unassigned",
+        *([summary.priority] if summary.priority is not None else []),
+        *([summary.project] if summary.project is not None else []),
+        f"updated {summary.updated_at:{TIMESTAMP_FORMAT}}",
+    ]
+    return (
+        f"{summary.identifier} [{summary.state}] {summary.title} ({', '.join(details)})"
+    )
+
+
+def format_issue(issue: Issue) -> str:
+    summary = issue.summary
+    fields = {
+        "State": summary.state,
+        "Team": issue.team,
+        "Assignee": summary.assignee or "unassigned",
+        "Priority": summary.priority,
+        "Project": summary.project,
+        "Milestone": issue.milestone,
+        "Cycle": issue.cycle,
+        "Labels": ", ".join(issue.labels) or None,
+        "Estimate": f"{issue.estimate:g}" if issue.estimate is not None else None,
+        "Due": issue.due_date,
+        "Created": f"{issue.created_at:{TIMESTAMP_FORMAT}}"
+        + (f" by {issue.creator}" if issue.creator is not None else ""),
+        "Updated": f"{summary.updated_at:{TIMESTAMP_FORMAT}}",
+        "Branch": issue.branch_name,
+        "Link": issue.url,
+    }
+    lines = [
+        f"{summary.identifier} {summary.title}",
+        *(f"{label}: {value}" for label, value in fields.items() if value is not None),
+    ]
+    if issue.parent is not None:
+        lines.append(f"Parent: {format_summary(issue.parent)}")
+    lines += ["", issue.description.strip() or "(no description)"]
+    if issue.children:
+        lines += ["", "Sub-issues:"]
+        lines += [BODY_INDENT + format_summary(child) for child in issue.children]
+    if issue.relations:
+        lines += ["", "Relations:"]
+        lines += [
+            f"{BODY_INDENT}{relation.kind} {format_summary(relation.issue)}"
+            for relation in issue.relations
+        ]
+    if issue.links:
+        lines += ["", "Links:"]
+        lines += [f"{BODY_INDENT}{link.title}: {link.url}" for link in issue.links]
+    if issue.comments:
+        lines += ["", f"Comments ({len(issue.comments)}):"]
+        lines += format_comments(issue.comments)
+    return "\n".join(lines)
+
+
+def format_comments(comments: Sequence[Comment]) -> Iterator[str]:
+    """Yield each comment, oldest first, with its replies indented under it."""
+    replies: dict[CommentId, list[Comment]] = {}
+    for comment in comments:
+        if comment.parent_id is not None:
+            replies.setdefault(comment.parent_id, []).append(comment)
+    known_ids = {comment.id for comment in comments}
+    for comment in comments:
+        # A reply whose parent comment is missing shows at the top, rather than nowhere
+        if comment.parent_id is not None and comment.parent_id in known_ids:
+            continue
+        yield format_comment(comment, "")
+        for reply in replies.get(comment.id, []):
+            yield format_comment(reply, BODY_INDENT)
+
+
+def format_comment(comment: Comment, indent: str) -> str:
+    header = f"{indent}{comment.at:{TIMESTAMP_FORMAT}} {comment.author}:"
+    # A blank line stays blank, without the indent's trailing spaces
+    body = "\n".join(
+        indent + BODY_INDENT + line if line.strip() != "" else ""
+        for line in comment.body.strip().split("\n")
+    )
+    return f"{header}\n{body}"
+
+
+def format_notification(notification: Notification) -> str:
+    line = f"{notification.at:{TIMESTAMP_FORMAT}} {notification.actor}: {notification.kind}"
+    if notification.subject is not None:
+        line += f" on {notification.subject}"
+    if notification.text is not None:
+        text = " ".join(notification.text.split())
+        line += f"\n{BODY_INDENT}{text}"
+    return line
+
+
+def format_team(team: Team) -> str:
+    cycle = f" ({team.active_cycle})" if team.active_cycle is not None else ""
+    return f"{team.key}  {team.name}{cycle}"
+
+
+def format_project(project: Project) -> str:
+    details = [
+        project.status,
+        *([f"lead {project.lead}"] if project.lead is not None else []),
+        *([f"target {project.target_date}"] if project.target_date is not None else []),
+        *([", ".join(project.team_keys)] if project.team_keys else []),
+    ]
+    return f"{project.name} ({', '.join(details)})\n{BODY_INDENT}{project.url}"
+
+
+if __name__ == "__main__":
+    # A reader like head closes the pipe once it has its lines, and Python
+    # ignores SIGPIPE, so the next write fails instead of ending the CLI. The
+    # reader already has what it wanted, so the CLI ends quietly
+    # Ref: https://docs.python.org/3/library/signal.html#note-on-sigpipe
+    try:
+        try:
+            main()
+        finally:
+            # Also when main ends through sys.exit, as argparse does after --help
+            sys.stdout.flush()
+    except BrokenPipeError:
+        # Python flushes standard output again on exit, which would fail again
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())

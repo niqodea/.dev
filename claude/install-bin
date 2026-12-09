@@ -27,6 +27,8 @@ done
 
 ,copy-in-home "$backup_path" "$root/clis/discord/command" .claude/skills/discord/command
 ,copy-in-home "$backup_path" "$root/clis/discord/SKILL.md" .claude/skills/discord/SKILL.md
+,copy-in-home "$backup_path" "$root/clis/linear/command" .claude/skills/linear/command
+,copy-in-home "$backup_path" "$root/clis/linear/SKILL.md" .claude/skills/linear/SKILL.md
 
 # Only we start the review, as /rules-review, so it stays off PATH. The skill's command is a link to the `run` script,
 # which looks for find.md, check.md and rules/ in its own directory, so a copy would find none of them
