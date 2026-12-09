@@ -11,24 +11,26 @@ cargo build --manifest-path="$root/approval/Cargo.toml" --release
 ,copy-in-home "$backup_path" "$root/approval/target/release/approval-request" .local/libexec/claude-approval-request
 ,copy-in-home "$backup_path" "$root/approval/target/release/approval-answer" .local/bin/,claude-approval
 
-# core is installed once, under three names: describe and action, which approval runs, and command in the skill,
-# which Claude runs. command links to the installed core, since core finds its submit link next to where it really is
-for cli in slack outlook; do
-    cli_relpath=".config/approval/clis/$cli"
+# Every folder in clis/ is a CLI, installed by what it holds, so a new CLI needs no line here. A CLI that asks for
+# changes has a core, installed once under three names: describe and action, which approval runs, and command in the
+# skill, which Claude runs. command links to the installed core, since core finds its submit link next to where it
+# really is. A read-only CLI has only a command
+for cli_path in "$root/clis/"*/; do
+    cli="$(basename "$cli_path")"
     skill_relpath=".claude/skills/$cli"
-    ,copy-in-home "$backup_path" "$root/clis/$cli/core" "$cli_relpath/core"
-    ,copy-in-home "$backup_path" "$root/clis/$cli/auto-approved.json" "$cli_relpath/auto-approved.json"
-    ln -sfn core "$HOME/$cli_relpath/describe"
-    ln -sfn core "$HOME/$cli_relpath/action"
-    ln -sfn "$HOME/.local/libexec/claude-approval-request" "$HOME/$cli_relpath/submit"
-    ,copy-in-home "$backup_path" "$root/clis/$cli/SKILL.md" "$skill_relpath/SKILL.md"
-    ln -sfn "$HOME/$cli_relpath/core" "$HOME/$skill_relpath/command"
+    ,copy-in-home "$backup_path" "$cli_path/SKILL.md" "$skill_relpath/SKILL.md"
+    if [ -e "$cli_path/core" ]; then
+        cli_relpath=".config/approval/clis/$cli"
+        ,copy-in-home "$backup_path" "$cli_path/core" "$cli_relpath/core"
+        ,copy-in-home "$backup_path" "$cli_path/auto-approved.json" "$cli_relpath/auto-approved.json"
+        ln -sfn core "$HOME/$cli_relpath/describe"
+        ln -sfn core "$HOME/$cli_relpath/action"
+        ln -sfn "$HOME/.local/libexec/claude-approval-request" "$HOME/$cli_relpath/submit"
+        ln -sfn "$HOME/$cli_relpath/core" "$HOME/$skill_relpath/command"
+    else
+        ,copy-in-home "$backup_path" "$cli_path/command" "$skill_relpath/command"
+    fi
 done
-
-,copy-in-home "$backup_path" "$root/clis/discord/command" .claude/skills/discord/command
-,copy-in-home "$backup_path" "$root/clis/discord/SKILL.md" .claude/skills/discord/SKILL.md
-,copy-in-home "$backup_path" "$root/clis/linear/command" .claude/skills/linear/command
-,copy-in-home "$backup_path" "$root/clis/linear/SKILL.md" .claude/skills/linear/SKILL.md
 
 # Only we start the review, as /rules-review, so it stays off PATH. The skill's command is a link to the `run` script,
 # which looks for find.md, check.md and rules/ in its own directory, so a copy would find none of them

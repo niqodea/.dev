@@ -65,6 +65,7 @@ This steers how Claude works, and protects nothing: Claude's shell has the same 
 
 `clis/` holds the CLIs we write for Claude, like `slack`, one folder each with its own README.
 Each one is installed as a Claude Code skill, with the CLI as the skill's `command`, and never on `PATH`, since Claude is the one that runs them.
+`install-bin` installs every folder there by what it holds: a `core` also as the `describe` and `action` of [approval](#approval), and otherwise a `command`, so a new CLI needs no change to it.
 
 Each CLI is shaped so that Claude has the least to work out, as "Shape each CLI so Claude has the least to work out" in [`research.md`](research.md) explains: commands around tasks, names instead of IDs, one way to do each thing, lists that say on stderr what their bound left out, and errors that say what to do next.
 An action that several CLIs offer works the same way in each, like `download` in `slack` and `outlook`, and a CLI differs only where its service makes it, like the handle a file goes by.

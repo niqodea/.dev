@@ -89,8 +89,6 @@ Each item says what to do and why: a problem seen today, or the step a goal need
 
 - Give `,claude-approval` a `status` command. Why: the person approving has no view of past decisions; only Claude has the approval-status skill.
 
-- Decide whether `claude/install-bin` installs the CLIs or each CLI describes its own install. Why: the question grows with every new CLI.
-
 - Move the commands no person types from `~/.local/bin` to `~/.local/libexec`. Why: they clutter tab completion and `~/.local/bin` with commands meant only for Claude and scripts.
 
 ## tmux
