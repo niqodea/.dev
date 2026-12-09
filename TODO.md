@@ -85,8 +85,6 @@ Each item says what to do and why: a problem seen today, or the step a goal need
 
 - Write a `keys` CLI that runs a command with named API keys from pass or 1Password, like `keys run dev livekit -- <command>`, never printing them; first check what `op run` lacks. Why: keys in `.env` files can reach the terminal and Claude's transcripts.
 
-- Add a Linear CLI to read the backlog. Why: Claude can't see your work backlog today.
-
 - Decide how to handle an approval request whose target changed while it waited, such as an action that writes only if the target still has the version the CLI read when Claude ran it. Why: approving such a request can overwrite changes the person deciding never saw, and today each `action` checks again only some of what can change.
 
 - Give `,claude-approval` a `status` command. Why: the person approving has no view of past decisions; only Claude has the approval-status skill.
