@@ -16,12 +16,17 @@ It reads the one server its bot is a member of.
    ```
 
    66560 is View Channels plus Read Message History, so the bot can read and nothing else. It sees the channels everyone sees. For a private channel, add the bot to the channel's permissions. A new channel starts with its category's permissions, so adding the bot to a category covers the channels created in it later.
-6. Keep the token in the macOS Keychain and export it from your shell profile:
+6. Save the token in the macOS Keychain, once. `security` asks for it when `-w` comes last, which keeps it out of the shell's history:
 
-```sh
-security add-generic-password -s discord-cli -a "$USER" -w '<token>'
-export DISCORD_TOKEN="$(security find-generic-password -s discord-cli -w)"
-```
+   ```sh
+   security add-generic-password -s discord-cli -a "$USER" -w
+   ```
+
+7. Export it in every shell, with this line in your shell profile, like `~/.local.zsh`. Only a shell started afterwards has it, and so does a Claude started from that shell:
+
+   ```sh
+   export DISCORD_TOKEN="$(security find-generic-password -s discord-cli -w)"
+   ```
 
 The CLI only sends GET requests, and the bot only has read permissions, so nothing run with the token can post, react or edit.
 

@@ -13,13 +13,18 @@ That login can do anything you can do in Slack, so it would get around the scope
 
 1. Go to https://api.slack.com/apps → **Create New App** → **From a manifest**, pick your workspace, and paste `manifest.json`.
 2. **Install to Workspace**, then copy the **User OAuth Token** (`xoxp-...`) from **OAuth & Permissions**.
-3. Keep the token in the macOS Keychain and export it from your shell profile:
+3. Save the token in the macOS Keychain, once. `security` asks for it when `-w` comes last, which keeps it out of the shell's history:
 
-```sh
-# security has no long flags: -s is the service, -a the account, -w the password
-security add-generic-password -s slack-cli -a "$USER" -w 'xoxp-...'
-export SLACK_TOKEN="$(security find-generic-password -s slack-cli -w)"
-```
+   ```sh
+   # security has no long flags: -s is the service, -a the account, -w the password
+   security add-generic-password -s slack-cli -a "$USER" -w
+   ```
+
+4. Export it in every shell, with this line in your shell profile, like `~/.local.zsh`. Only a shell started afterwards has it, and so does a Claude started from that shell:
+
+   ```sh
+   export SLACK_TOKEN="$(security find-generic-password -s slack-cli -w)"
+   ```
 
 The token only has read scopes, so nothing run with it can post, react or edit.
 
@@ -35,11 +40,11 @@ A second app, which can only post, holds the token that posts:
 1. Go to https://api.slack.com/apps → **Create New App** → **From scratch**, name it `Slack Write-only CLI`, and pick your workspace.
 2. In **OAuth & Permissions**, add `chat:write` under **User Token Scopes**, and nothing else.
 3. **Install to Workspace**, then copy the **User OAuth Token** (`xoxp-...`).
-4. Keep it in the macOS Keychain, and never export it, so only the action reads it:
+4. Save it in the macOS Keychain, and never export it, so only the action reads it. `security` asks for it:
 
-```sh
-security add-generic-password -s slack-write-cli -a "$USER" -w 'xoxp-...'
-```
+   ```sh
+   security add-generic-password -s slack-write-cli -a "$USER" -w
+   ```
 
 ## Use
 
