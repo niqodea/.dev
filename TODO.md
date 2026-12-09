@@ -5,7 +5,8 @@ Items go by priority, highest first, so the next one to do is the top one. Add a
 
 ## Release claudio 0.1.0
 
-- claudio: Test claudio in kitty, Alacritty, WezTerm, iTerm2 and GNOME Terminal, above all resizing the input box, and list the ones that work in the README. Why: the README says it is tested only in tmux.
+- claudio: Fix the stray copy of the label row that a window 1 column narrower leaves on screen in Alacritty, then run the resize tests of `terminals_whose_backspace_climbs` in Alacritty too. Why: claudio climbs back to its first live row with backspace, which Alacritty stops at a row's start, and Alacritty also wraps the box's empty rows, likely for their background. First check why claudio climbs with backspace rather than moving the cursor up.
+- claudio: Run the tests in WezTerm's and Ghostty's engines too, behind features, then list in the README the terminals the tests run in. Why: the README says claudio is tested only in tmux, and terminals differ in how they rewrap as a window resizes.
 - claudio: Survey which interactive Claude Code features people use most, and which claudio covers, like `/btw`, `/loop`, `/tasks`, `/goal`, `/rewind`, `/fork`, `/diff`, `/context`. Why: it shows which gaps matter before going public.
 - claudio: Release 0.1.0 as v0.1.0-rc.1 was: in one commit, set the version and make the README install with `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/niqodea/claudio/releases/latest/download/claudio-installer.sh | sh` (works only once a non-pre-release exists), then push `v0.1.0`.
 - claudio: Publish 0.1.0 to crates.io: check the name is free, drop `publish = false`, and keep `fake-claude` and `pty-relay` from installing.
