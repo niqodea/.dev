@@ -5,7 +5,6 @@ Items go by priority, highest first, so the next one to do is the top one. Add a
 
 ## Release claudio 0.1.0
 
-- claudio: Show the sign-in expiry warning (`Warning: this sign-in ends between <date> and <date>`) as a notice with `claude auth login`. Why: claudio shows every line of Claude Code's error output as a red failure. First check whether stream mode sends it on stderr or as a message.
 - claudio: Decide how to show tabs, like less's `-x`, bat's `--tabs` or vim's `tabstop`. Why: claudio shows a tab as one space, which flattens tab indentation, as in Go or Makefiles.
 - claudio: Test claudio in kitty, Alacritty, WezTerm, iTerm2 and GNOME Terminal, above all resizing the input box, and list the ones that work in the README. Why: the README says it is tested only in tmux.
 - claudio: Survey which interactive Claude Code features people use most, and which claudio covers, like `/btw`, `/loop`, `/tasks`, `/goal`, `/rewind`, `/fork`, `/diff`, `/context`. Why: it shows which gaps matter before going public.
