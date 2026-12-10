@@ -6,7 +6,6 @@ Items go by priority, highest first, so the next one to do is the top one. Add a
 ## Release claudio 0.1.0
 
 - claudio: Add `:plan`, which switches plan mode as Claude Code's `/plan` does, by sending the control request `set_permission_mode`, first checking that it works from claudio. Why: it is part of real use, and Claude Code refuses `/plan` in `-p` but offers the control request behind it.
-- claudio: Add `:btw`, a side question that stays out of the conversation, as Claude Code's `/btw` is, first checking that the control request `side_question` works from claudio. Why: it is part of real use, and Claude Code refuses `/btw` in `-p` but offers the control request behind it.
 - claudio: Add `:rewind`, which rewinds the code and the conversation to an earlier message picked in claudio's picker, as Claude Code's `/rewind` does, first checking that the control request `rewind_files` and the option `resumeSessionAt` work from claudio. Why: it is part of real use, and Claude Code refuses `/rewind` in `-p` but offers the control request behind it.
 - claudio: Release 0.1.0 as v0.1.0-rc.1 was: in one commit, set the version and make the README install with `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/niqodea/claudio/releases/latest/download/claudio-installer.sh | sh` (works only once a non-pre-release exists), then push `v0.1.0`.
 - claudio: Publish 0.1.0 to crates.io: check the name is free, drop `publish = false`, and keep `fake-claude` and `pty-relay` from installing.
@@ -14,6 +13,10 @@ Items go by priority, highest first, so the next one to do is the top one. Add a
 
 ## Other
 
+- claudio: Run shell commands, as Claude Code's `!` prefix does, first checking how Claude Code takes them in `claude -p`. Why: running a command and giving Claude its output is part of real use, and today it needs another pane.
+- claudio: Decide what Tab does with a suggestion of Claude Code's that starts with `!`, a shell command, which `:` cannot run; this depends on how claudio runs shell commands. Why: `!` means nothing to claudio, so such a suggestion has no clear meaning there.
+- claudio: Show the commands the user runs as `:` in the conversation, like `›› :model sonnet` and `‹‹ :btw`, instead of `/`. claudio writes the `/` itself (`show_command` in `render.rs`), so this patches no text of Claude Code's. Why: the user typed `:`, and the conversation should read as what they typed.
+- claudio: Let `:btw` with no question open the input box for the question, with the vi keys of a message, once we have thought through how the box tells a side question from a message. Why: a long side question is easier to write in the box than on the command line.
 - approval: Decide how to handle an approval request whose target changed while it waited, such as an action that writes only if the target still has the version the CLI read when Claude ran it. Why: approving such a request can overwrite changes the person deciding never saw, and today each `action` checks again only some of what can change.
 - setup: Stop `install-dotfiles` from moving submodules already checked out; only new ones need `git submodule update --init`. Why: it detached a claudio commit made before the bump in `dev` on 2026-12-05.
 - claudio: Refuse a command Claude Code lacks, like `:mode auto`, on the command line, checked against the session's own command list. Why: Claude Code passes an unknown command to Claude as a message, which costs a turn.
