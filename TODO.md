@@ -5,7 +5,6 @@ Items go by priority, highest first, so the next one to do is the top one. Add a
 
 ## Release claudio 0.1.0
 
-- claudio: Fix the stray copy of the label row that a window 1 column narrower leaves on screen in Alacritty, then run the resize tests of `terminals_whose_backspace_climbs` in Alacritty too. Why: claudio climbs back to its first live row with backspace, which Alacritty stops at a row's start, and Alacritty also wraps the box's empty rows, likely for their background. First check why claudio climbs with backspace rather than moving the cursor up.
 - claudio: Survey which interactive Claude Code features people use most, and which claudio covers, like `/btw`, `/loop`, `/tasks`, `/goal`, `/rewind`, `/fork`, `/diff`, `/context`. Why: it shows which gaps matter before going public.
 - claudio: Release 0.1.0 as v0.1.0-rc.1 was: in one commit, set the version and make the README install with `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/niqodea/claudio/releases/latest/download/claudio-installer.sh | sh` (works only once a non-pre-release exists), then push `v0.1.0`.
 - claudio: Publish 0.1.0 to crates.io: check the name is free, drop `publish = false`, and keep `fake-claude` and `pty-relay` from installing.
@@ -56,5 +55,6 @@ Not tasks yet: things that will need work once they change.
 
 ## Ideas
 
+- (maybe) claudio: Leave no copy of the label row after a resize in Alacritty: on hearing of a narrower screen, climb as many rows as the live rows take once rewrapped, which counts their colored blank cells, and hold frames while resizes keep coming, since a frame on its way lands on a width it was not drawn for. Why skipped: Alacritty has neither a backspace that climbs nor OSC 133, fish and zsh leave the same copies there, and claudio already warns of them as it starts.
 - (maybe) Build a tablet note-taking app that takes the pen in one hand and the keyboard in the other.
 - Explore customizing Claude Code's UI.
